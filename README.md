@@ -8,17 +8,18 @@
 
 - 版本 / 日期：v3.0.0 / 2026-12-23
 - 状态：项目、仓库、modId、Java 包、主类和照片目录已统一改为 `xiaoer-camera` 对应命名；客户端拍照、元数据落盘、纯本地管理页、第三视角取景和浏览器交互已实现；Forge 构建与 28 项 JUnit 测试通过，Playwright 页面验证通过。
-- 构建产物：运行 `./gradlew build` 生成 `build/libs/xiaoer-camera-3.0.0.jar`（本地构建；公开发布包需另建 Release）。
+- 构建产物：`build/libs/xiaoer-camera-3.0.0.jar`（95,880 字节；SHA-256 `91cfe763264930d03e7c1b5ef162fdc95ec1e55eeb2f65218e84cc3cb4b8f652`），已发布到 Gitee/GitHub Releases。
 - 构建环境：Forge 1.20.1-47.4.16、JDK 17。MCEF 2.x 是可选依赖；未安装 MCEF 时管理页改用系统浏览器。
 - 内部标识：`modId=xiaoercamera`，Java 包为 `com.xiaoer.camera`，主类为 `XiaoerCamera`，作者为 `koji-xiaoer`；照片目录为 `.minecraft/photos/xiaoer-camera/`。旧目录会在首次使用时自动迁移。
 - 仓库：[Gitee](https://gitee.com/CGWP/xiaoer-camera) · [GitHub](https://github.com/koji-xiaoer/xiaoer-camera)
+- Releases：[GitHub v3.0.0](https://github.com/koji-xiaoer/xiaoer-camera/releases/tag/v3.0.0) · [Gitee v3.0.0](https://gitee.com/CGWP/xiaoer-camera/releases/tag/v3.0.0)
 - 当前设计：[v3.0.0 纯本地照片库设计](docs/specs/2026-12-23-xiaoer-camera-local.md)；动画说明见 [翻转寄语动画](docs/design/flip-animation.md)；文档索引见 [docs/README.md](docs/README.md)。
 - 收录审计：[通用 Mod 规范与收录否决项审计](docs/audits/2026-12-23-mod-compliance-audit.md)。
 - 历史与旧版本：[历史迭代索引](历史迭代/README.md)
 
 ### 安装
 
-- 先移除旧版 `harmonycamera-*.jar`，再把构建出的 `build/libs/xiaoer-camera-3.0.0.jar` 放进 `.minecraft/mods/`。
+- 从 [GitHub Release](https://github.com/koji-xiaoer/xiaoer-camera/releases/tag/v3.0.0) 或 [Gitee Release](https://gitee.com/CGWP/xiaoer-camera/releases/tag/v3.0.0) 下载 `xiaoer-camera-3.0.0.jar`（或运行 `./gradlew build` 生成），移除旧版 `harmonycamera-*.jar` 后放进 `.minecraft/mods/`。
 - 需要 Forge 1.20.1；MCEF 2.x 可选，用于游戏内管理页。WebDisplays 不是前置。
 - 首次取景保存后，照片与同名 `.json` sidecar 会出现在 `.minecraft/photos/xiaoer-camera/`。
 
@@ -30,6 +31,7 @@
 - 作者改为 `koji-xiaoer`；当前界面、模组说明、语言键、线程名和当前文档中的旧项目内部标识已替换。
 - 新增原创 256×256 模组图标 `logo.png`；版本升级为 `3.0.0`，并更新仓库链接、设计/审计文档和 v3.0.0 截图。
 - 功能沿用 v2.1.0：sidecar 元数据、筛选排序、第三视角、右键复制、查看器切换与纯本地管理；当前构建不包含上传服务器接口。
+- 已创建 v3.0.0 Release 并上传 `xiaoer-camera-3.0.0.jar` 与 `.sha256` 校验文件。
 
 ## 使用
 
