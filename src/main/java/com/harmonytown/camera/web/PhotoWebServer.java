@@ -13,11 +13,18 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
 import java.awt.Desktop;
+import java.awt.AWTError;
+import java.awt.GraphicsEnvironment;
+import java.awt.Image;
+import java.awt.Toolkit;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.Transferable;
+import java.awt.datatransfer.UnsupportedFlavorException;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
-import java.net.URLEncoder;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,6 +41,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.imageio.ImageIO;
 
 /**
  * Loopback-only HTTP server for the photo manager and the read-only display
@@ -58,8 +66,6 @@ public final class PhotoWebServer implements AutoCloseable {
 
     private final PhotoLibrary library;
     private final ThumbnailService thumbnails;
-    private final SiteClient siteClient;
-    private final UploadService uploadService;
     private final String adminToken = token();
     private final String displayToken = token();
     private final AtomicBoolean closeRequested = new AtomicBoolean(false);
@@ -68,11 +74,9 @@ public final class PhotoWebServer implements AutoCloseable {
     private int port;
     private Thread shutdownHook;
 
-    public PhotoWebServer(Path photoRoot, Path cookieFile, URI siteBase) throws IOException {
+    public PhotoWebServer(Path photoRoot) throws IOException {
         this.library = new PhotoLibrary(photoRoot);
         this.thumbnails = new ThumbnailService(library);
-        this.siteClient = new SiteClient(siteBase, cookieFile);
-        this.uploadService = new UploadService(library, siteClient);
     }
 
     public synchronized void start() throws IOException {
@@ -159,9 +163,6 @@ public final class PhotoWebServer implements AutoCloseable {
             respondError(exchange, 404, "Not found");
         } catch (HttpError e) {
             respondError(exchange, e.status, e.getMessage());
-        } catch (SiteException e) {
-            int status = e.httpStatus() == 401 || e.siteStatus().contains("LOGIN") ? 401 : 400;
-            respondError(exchange, status, e.getMessage());
         } catch (IllegalArgumentException e) {
             respondError(exchange, 400, e.getMessage());
         } catch (Exception e) {
@@ -212,54 +213,21 @@ public final class PhotoWebServer implements AutoCloseable {
         }
         if (path.equals("/api/display/photos") && method.equals("GET")) {
             library.refresh();
-            List<PhotoRecord> visible = new ArrayList<>();
+            JsonArray visible = new JsonArray();
             for (PhotoRecord record : library.list()) {
                 if (!record.trashed) {
-                    visible.add(record);
+                    // The display token is intended for screens; never expose
+                    // local metadata (position, server, player, shader) there.
+                    JsonObject safe = new JsonObject();
+                    safe.addProperty("id", record.id);
+                    safe.addProperty("createdAt", record.createdAt);
+                    safe.addProperty("caption", record.caption == null ? "" : record.caption);
+                    visible.add(safe);
                 }
             }
             JsonObject out = new JsonObject();
             out.addProperty("status", "SUCCESS");
-            out.add("photos", GSON.toJsonTree(visible));
-            respondJson(exchange, 200, out);
-            return;
-        }
-        if (path.equals("/api/site/status") && method.equals("GET")) {
-            SiteClient.SiteStatus status = siteClient.status(false);
-            JsonObject out = new JsonObject();
-            out.addProperty("status", "SUCCESS");
-            out.addProperty("loggedIn", status.loggedIn());
-            out.addProperty("username", status.username());
-            out.addProperty("message", status.message());
-            respondJson(exchange, 200, out);
-            return;
-        }
-        if (path.equals("/api/site/login") && method.equals("POST")) {
-            JsonObject body = readJson(exchange);
-            String username = string(body, "username");
-            String password = string(body, "password");
-            SiteClient.SiteStatus status = siteClient.login(username, password);
-            JsonObject out = new JsonObject();
-            out.addProperty("status", "SUCCESS");
-            out.addProperty("username", status.username());
-            respondJson(exchange, 200, out);
-            return;
-        }
-        if (path.equals("/api/site/logout") && method.equals("POST")) {
-            siteClient.logout();
-            respondStatus(exchange, "已退出网站账号");
-            return;
-        }
-        if (path.equals("/api/site/upload") && method.equals("POST")) {
-            JsonObject body = readJson(exchange);
-            List<String> ids = stringList(body.get("ids"));
-            String note = string(body, "note");
-            boolean approved = body.has("approved") && body.get("approved").getAsBoolean();
-            UploadService.UploadResult result = uploadService.upload(ids, note, approved);
-            JsonObject out = new JsonObject();
-            out.addProperty("status", "SUCCESS");
-            out.addProperty("uploaded", result.uploaded());
-            out.add("siteFiles", GSON.toJsonTree(result.siteFiles()));
+            out.add("photos", visible);
             respondJson(exchange, 200, out);
             return;
         }
@@ -348,6 +316,16 @@ public final class PhotoWebServer implements AutoCloseable {
             serveFile(exchange, bytes, "image/jpeg");
             return;
         }
+        if (!display && rest.endsWith("/copy") && method.equals("POST")) {
+            String id = rest.substring(0, rest.length() - 5);
+            PhotoRecord record = library.find(id);
+            if (record == null) {
+                throw new HttpError(404, "照片不存在");
+            }
+            copyToSystemClipboard(library.fileOf(record.id));
+            respondStatus(exchange, "照片已复制到剪贴板");
+            return;
+        }
         if (!display && rest.endsWith("/update") && method.equals("POST")) {
             String id = rest.substring(0, rest.length() - 7);
             PhotoRecord record = library.find(id);
@@ -377,6 +355,21 @@ public final class PhotoWebServer implements AutoCloseable {
         throw new HttpError(404, "Not found");
     }
 
+    private void copyToSystemClipboard(Path file) throws IOException {
+        if (GraphicsEnvironment.isHeadless()) {
+            throw new IOException("当前环境不支持系统剪贴板");
+        }
+        BufferedImage image = ImageIO.read(file.toFile());
+        if (image == null) {
+            throw new IOException("图片无法读取");
+        }
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new ImageTransferable(image), null);
+        } catch (RuntimeException | AWTError | LinkageError e) {
+            throw new IOException(e.getMessage() == null ? "系统剪贴板不可用" : e.getMessage(), e);
+        }
+    }
+
     private PhotoRecord visibleRecord(String id, boolean display) {
         PhotoRecord record = library.find(id);
         if (record == null) {
@@ -393,6 +386,33 @@ public final class PhotoWebServer implements AutoCloseable {
             throw new IOException("当前环境无法打开文件夹");
         }
         Desktop.getDesktop().open(library.root().toFile());
+    }
+
+    private static final class ImageTransferable implements Transferable {
+        private static final DataFlavor[] FLAVORS = {DataFlavor.imageFlavor};
+        private final Image image;
+
+        private ImageTransferable(Image image) {
+            this.image = image;
+        }
+
+        @Override
+        public DataFlavor[] getTransferDataFlavors() {
+            return FLAVORS.clone();
+        }
+
+        @Override
+        public boolean isDataFlavorSupported(DataFlavor flavor) {
+            return DataFlavor.imageFlavor.equals(flavor);
+        }
+
+        @Override
+        public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+            if (!isDataFlavorSupported(flavor)) {
+                throw new UnsupportedFlavorException(flavor);
+            }
+            return image;
+        }
     }
 
     private void requireToken(HttpExchange exchange, boolean display) throws HttpError {

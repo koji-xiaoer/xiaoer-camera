@@ -14,9 +14,7 @@ public final class PhotoRecord {
     public String caption = "";
     public boolean favorite;
     public boolean trashed;
-    public boolean uploaded;
-    public String siteFile = "";
-    public long uploadedAt;
+    public PhotoMetadata metadata;
 
     public PhotoRecord() {
     }
@@ -31,9 +29,7 @@ public final class PhotoRecord {
         this.caption = other.caption == null ? "" : other.caption;
         this.favorite = other.favorite;
         this.trashed = other.trashed;
-        this.uploaded = other.uploaded;
-        this.siteFile = other.siteFile == null ? "" : other.siteFile;
-        this.uploadedAt = other.uploadedAt;
+        this.metadata = other.metadata == null ? null : other.metadata.copy();
     }
 
     public PhotoRecord copy() {

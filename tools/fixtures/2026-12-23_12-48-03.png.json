@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T12:48:03+08:00",
+  "playerName": "Tester",
+  "serverName": "Secret Server",
+  "dimension": "minecraft:the_nether",
+  "x": -12.5,
+  "y": 70.0,
+  "z": 310.8,
+  "dayTime": 148164000,
+  "day": 6173,
+  "weather": "thunder",
+  "fov": 40.0,
+  "width": 960,
+  "height": 540,
+  "shaderPack": null,
+  "cameraMode": "third_person_back"
+}

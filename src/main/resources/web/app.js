@@ -8,11 +8,22 @@
 
   const FILTER_TITLES = {
     all: "全部照片",
-    pending: "未上传",
-    uploaded: "已上传",
     favorite: "收藏",
     trash: "回收站"
   };
+  const DIMENSION_LABELS = {
+    "minecraft:overworld": "主世界",
+    "minecraft:the_nether": "下界",
+    "minecraft:the_end": "末地"
+  };
+  const WEATHER_LABELS = { clear: "晴", rain: "雨", thunder: "雷暴" };
+  const CAMERA_MODE_LABELS = {
+    first_person: "第一人称",
+    third_person_back: "第三人称（背后）",
+    third_person_front: "第三人称（正面）"
+  };
+  const MISSING = "__missing__";
+  const NO_SHADER = "__none__";
 
   const state = {
     photos: [],
@@ -27,18 +38,16 @@
     captionTimer: null,
     captionPending: null,
     captionChain: Promise.resolve(),
-    uploadInFlight: false,
     closingPage: false,
-    siteStatus: null,
+    metaFilters: { dimension: "", weather: "", server: "", shader: "" },
+    metaSort: "newest",
+    lastWheelNav: 0,
     confirmResolve: null
   };
 
   const el = {
-    countPending: document.getElementById("countPending"),
+    countFavorite: document.getElementById("countFavorite"),
     countTrash: document.getElementById("countTrash"),
-    siteLoginBtn: document.getElementById("siteLoginBtn"),
-    siteStatusText: document.getElementById("siteStatusText"),
-    siteStatusDetail: document.getElementById("siteStatusDetail"),
     refreshBtn: document.getElementById("refreshBtn"),
     displayLinkBtn: document.getElementById("displayLinkBtn"),
     openFolderBtn: document.getElementById("openFolderBtn"),
@@ -48,6 +57,12 @@
     viewToggle: document.getElementById("viewToggle"),
     selectModeBtn: document.getElementById("selectModeBtn"),
     primaryAction: document.getElementById("primaryAction"),
+    filterDimension: document.getElementById("filterDimension"),
+    filterWeather: document.getElementById("filterWeather"),
+    filterServer: document.getElementById("filterServer"),
+    filterShader: document.getElementById("filterShader"),
+    sortBy: document.getElementById("sortBy"),
+    clearMetaFilters: document.getElementById("clearMetaFilters"),
     gallery: document.getElementById("gallery"),
     selectionBar: document.getElementById("selectionBar"),
     selectionCount: document.getElementById("selectionCount"),
@@ -67,28 +82,12 @@
     captionInput: document.getElementById("captionInput"),
     captionCount: document.getElementById("captionCount"),
     captionSaveState: document.getElementById("captionSaveState"),
+    backMeta: document.getElementById("backMeta"),
     viewerMeta: document.getElementById("viewerMeta"),
     viewerCaptionBtn: document.getElementById("viewerCaptionBtn"),
     viewerFavoriteBtn: document.getElementById("viewerFavoriteBtn"),
     viewerRestoreBtn: document.getElementById("viewerRestoreBtn"),
     viewerDeleteBtn: document.getElementById("viewerDeleteBtn"),
-    loginModal: document.getElementById("loginModal"),
-    loginClose: document.getElementById("loginClose"),
-    loginForm: document.getElementById("loginForm"),
-    loginUsername: document.getElementById("loginUsername"),
-    loginPassword: document.getElementById("loginPassword"),
-    loginError: document.getElementById("loginError"),
-    loginCancel: document.getElementById("loginCancel"),
-    loginSubmit: document.getElementById("loginSubmit"),
-    uploadModal: document.getElementById("uploadModal"),
-    uploadClose: document.getElementById("uploadClose"),
-    uploadCount: document.getElementById("uploadCount"),
-    uploadError: document.getElementById("uploadError"),
-    reviewGrid: document.getElementById("reviewGrid"),
-    batchNote: document.getElementById("batchNote"),
-    approveUpload: document.getElementById("approveUpload"),
-    uploadCancel: document.getElementById("uploadCancel"),
-    uploadConfirm: document.getElementById("uploadConfirm"),
     confirmModal: document.getElementById("confirmModal"),
     confirmTitle: document.getElementById("confirmTitle"),
     confirmMessage: document.getElementById("confirmMessage"),
@@ -181,14 +180,147 @@
     return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
   }
 
+  function photoTime(photo) {
+    const capturedAt = photo.metadata && photo.metadata.capturedAt;
+    if (capturedAt) {
+      const parsed = Date.parse(capturedAt);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return Number(photo.createdAt) || 0;
+  }
+
+  function photoResolution(photo) {
+    const metadata = photo.metadata;
+    if (metadata && metadata.width != null && metadata.height != null) {
+      return { width: metadata.width, height: metadata.height };
+    }
+    if (photo.width > 0 && photo.height > 0) {
+      return { width: photo.width, height: photo.height };
+    }
+    return null;
+  }
+
+  function present(value) {
+    return value !== null && value !== undefined && value !== "";
+  }
+
+  function dimensionLabel(value) {
+    if (!present(value)) return "未记录";
+    return DIMENSION_LABELS[value] || value;
+  }
+
+  function weatherLabel(value) {
+    if (!present(value)) return "未记录";
+    return WEATHER_LABELS[value] || value;
+  }
+
+  function shaderLabel(photo) {
+    if (!photo.metadata) return "未记录";
+    return present(photo.metadata.shaderPack) ? photo.metadata.shaderPack : "无光影";
+  }
+
+  function cameraModeLabel(value) {
+    if (!present(value)) return "未记录";
+    return CAMERA_MODE_LABELS[value] || value;
+  }
+
+  function formatGameTime(metadata) {
+    if (!metadata) return "未记录";
+    const hasDay = metadata.day != null;
+    const hasTicks = metadata.dayTime != null;
+    if (!hasDay && !hasTicks) return "未记录";
+    let timeText = "";
+    if (hasTicks) {
+      const ticks = ((metadata.dayTime % 24000) + 24000) % 24000;
+      const totalMinutes = Math.floor(((ticks * 60) / 1000 + 360) % 1440);
+      const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+      const mm = String(totalMinutes % 60).padStart(2, "0");
+      timeText = `${hh}:${mm}`;
+    }
+    const dayNumber = hasDay ? metadata.day + 1
+      : (hasTicks ? Math.floor(metadata.dayTime / 24000) + 1 : null);
+    if (dayNumber !== null && timeText) return `第 ${dayNumber} 天 ${timeText}`;
+    if (dayNumber !== null) return `第 ${dayNumber} 天`;
+    return timeText || "未记录";
+  }
+
+  function sceneSummary(photo) {
+    const metadata = photo.metadata;
+    if (!metadata) return "";
+    const parts = [];
+    if (present(metadata.dimension)) parts.push(dimensionLabel(metadata.dimension));
+    if (present(metadata.weather)) parts.push(weatherLabel(metadata.weather));
+    if (metadata.fov != null) parts.push(`${Math.round(metadata.fov)}°`);
+    return parts.join(" · ");
+  }
+
+  function metadataFilterValue(photo, field) {
+    const metadata = photo.metadata;
+    if (!metadata) return MISSING;
+    if (field === "dimension") return present(metadata.dimension) ? String(metadata.dimension) : MISSING;
+    if (field === "weather") return present(metadata.weather) ? String(metadata.weather) : MISSING;
+    if (field === "server") return present(metadata.serverName) ? String(metadata.serverName) : MISSING;
+    if (field === "shader") return present(metadata.shaderPack) ? String(metadata.shaderPack) : NO_SHADER;
+    return MISSING;
+  }
+
+  function metaFilterLabel(field, value) {
+    if (value === MISSING) return "未记录";
+    if (field === "shader" && value === NO_SHADER) return "无光影";
+    if (field === "dimension") return dimensionLabel(value);
+    if (field === "weather") return weatherLabel(value);
+    return value;
+  }
+
+  function metaFiltersActive() {
+    return Object.values(state.metaFilters).some((value) => value !== "");
+  }
+
+  function sortPhotos(list) {
+    const tie = (a, b) => (photoTime(b) - photoTime(a)) || a.id.localeCompare(b.id);
+    const sorted = list.slice();
+    if (state.metaSort === "oldest") {
+      sorted.sort((a, b) => (photoTime(a) - photoTime(b)) || a.id.localeCompare(b.id));
+      return sorted;
+    }
+    if (state.metaSort === "newest") {
+      sorted.sort(tie);
+      return sorted;
+    }
+    const numeric = (photo, key) => {
+      const metadata = photo.metadata;
+      if (!metadata) return null;
+      if (key === "dayTime") {
+        if (metadata.dayTime != null) return Number(metadata.dayTime);
+        if (metadata.day != null) return Number(metadata.day) * 24000;
+        return null;
+      }
+      return metadata[key] == null ? null : Number(metadata[key]);
+    };
+    const key = state.metaSort === "fovHigh" || state.metaSort === "fovLow" ? "fov" : "dayTime";
+    const descending = state.metaSort === "fovHigh" || state.metaSort === "dayNew";
+    sorted.sort((a, b) => {
+      const av = numeric(a, key);
+      const bv = numeric(b, key);
+      if (av == null && bv == null) return tie(a, b);
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (av !== bv) return descending ? bv - av : av - bv;
+      return tie(a, b);
+    });
+    return sorted;
+  }
+
   function stateLabel(photo) {
     if (photo.trashed) return "已删除";
-    return photo.uploaded ? "已上传" : "未上传";
+    if (photo.favorite) return "已收藏";
+    return "";
   }
 
   function stateClass(photo) {
     if (photo.trashed) return "trashed";
-    return photo.uploaded ? "uploaded" : "pending";
+    if (photo.favorite) return "favorite";
+    return "";
   }
 
   function livePhotos() {
@@ -197,14 +329,15 @@
 
   function visiblePhotos() {
     const filter = state.filter;
-    return state.photos.filter((photo) => {
-      if (filter === "trash") return photo.trashed;
-      if (photo.trashed) return false;
-      if (filter === "pending") return !photo.uploaded;
-      if (filter === "uploaded") return photo.uploaded;
-      if (filter === "favorite") return photo.favorite;
+    const filtered = state.photos.filter((photo) => {
+      if (filter === "trash" ? !photo.trashed : photo.trashed) return false;
+      if (filter === "favorite" && !photo.favorite) return false;
+      for (const [field, value] of Object.entries(state.metaFilters)) {
+        if (value && metadataFilterValue(photo, field) !== value) return false;
+      }
       return true;
-    }).sort((a, b) => (b.createdAt - a.createdAt) || a.id.localeCompare(b.id));
+    });
+    return sortPhotos(filtered);
   }
 
   function selectedRecords() {
@@ -221,7 +354,7 @@
 
   function renderSidebar() {
     const live = livePhotos();
-    el.countPending.textContent = String(live.filter((photo) => !photo.uploaded).length);
+    el.countFavorite.textContent = String(live.filter((photo) => photo.favorite).length);
     el.countTrash.textContent = String(state.photos.filter((photo) => photo.trashed).length);
     document.querySelectorAll(".nav-item").forEach((button) => {
       button.classList.toggle("active", button.dataset.filter === state.filter);
@@ -231,43 +364,91 @@
   function renderHeader() {
     const visible = visiblePhotos();
     const live = livePhotos();
+    const favorites = live.filter((photo) => photo.favorite).length;
+    const trashCount = state.photos.filter((photo) => photo.trashed).length;
+    const filtered = metaFiltersActive();
     el.pageTitle.textContent = FILTER_TITLES[state.filter] || "照片";
-    if (state.filter === "all") {
-      el.pageMeta.textContent = state.loading
-        ? "正在读取照片…"
-        : `共 ${live.length} 张 · 未上传 ${live.filter((p) => !p.uploaded).length} 张`;
-    } else if (state.filter === "pending") {
-      el.pageMeta.textContent = `${visible.length} 张未上传`;
-    } else if (state.filter === "uploaded") {
-      el.pageMeta.textContent = `${visible.length} 张已上传`;
+    if (state.loading) {
+      el.pageMeta.textContent = "正在读取照片…";
+    } else if (state.filter === "all") {
+      el.pageMeta.textContent = filtered
+        ? `显示 ${visible.length} / ${live.length} 张`
+        : `共 ${live.length} 张 · 收藏 ${favorites} 张`;
     } else if (state.filter === "favorite") {
-      el.pageMeta.textContent = `${visible.length} 张收藏`;
+      el.pageMeta.textContent = filtered ? `显示 ${visible.length} / ${favorites} 张` : `${favorites} 张收藏`;
     } else {
-      el.pageMeta.textContent = `${visible.length} 张已删除 · 可恢复或永久删除`;
+      el.pageMeta.textContent = filtered
+        ? `显示 ${visible.length} / ${trashCount} 张`
+        : `${trashCount} 张已删除 · 可恢复或永久删除`;
     }
-
     el.viewToggle.textContent = state.view === "grid" ? "列表视图" : "网格视图";
     el.viewToggle.hidden = visible.length === 0;
     el.selectModeBtn.textContent = state.selectionMode ? "完成" : "多选";
     el.selectModeBtn.hidden = visible.length === 0;
-
-    if (state.filter === "trash") {
-      el.primaryAction.classList.remove("btn-primary");
-      el.primaryAction.classList.add("btn-danger");
-      el.primaryAction.textContent = "清空回收站";
-      el.primaryAction.hidden = visible.length === 0 || state.selected.size > 0;
-    } else {
-      el.primaryAction.classList.add("btn-primary");
-      el.primaryAction.classList.remove("btn-danger");
-      el.primaryAction.textContent = "选择并上传";
-      el.primaryAction.hidden = state.selected.size > 0 || visible.length === 0;
-    }
+    el.primaryAction.hidden = !(state.filter === "trash" && visible.length > 0 && state.selected.size === 0);
     el.primaryAction.disabled = state.loading;
+  }
+
+  function metaSortValues(field, a, b) {
+    const special = (value) => {
+      if (value === MISSING) return 2;
+      if (field === "shader" && value === NO_SHADER) return 1;
+      return 0;
+    };
+    const sa = special(a);
+    const sb = special(b);
+    if (sa !== sb) return sa - sb;
+    if (sa !== 0) return 0;
+    if (field === "dimension") {
+      const order = { "minecraft:overworld": 0, "minecraft:the_nether": 1, "minecraft:the_end": 2 };
+      const oa = order[a] == null ? 3 : order[a];
+      const ob = order[b] == null ? 3 : order[b];
+      if (oa !== ob) return oa - ob;
+    } else if (field === "weather") {
+      const order = { clear: 0, rain: 1, thunder: 2 };
+      const oa = order[a] == null ? 3 : order[a];
+      const ob = order[b] == null ? 3 : order[b];
+      if (oa !== ob) return oa - ob;
+    }
+    return a.localeCompare(b, "zh-CN");
+  }
+
+  function pruneMetaFilters() {
+    for (const field of Object.keys(state.metaFilters)) {
+      const value = state.metaFilters[field];
+      if (!value) continue;
+      if (!state.photos.some((photo) => metadataFilterValue(photo, field) === value)) {
+        state.metaFilters[field] = "";
+      }
+    }
+  }
+
+  function renderMetaControls() {
+    const fields = [
+      ["dimension", el.filterDimension],
+      ["weather", el.filterWeather],
+      ["server", el.filterServer],
+      ["shader", el.filterShader]
+    ];
+    for (const [field, select] of fields) {
+      const values = new Set(state.photos.map((photo) => metadataFilterValue(photo, field)));
+      const sorted = Array.from(values).sort((a, b) => metaSortValues(field, a, b));
+      select.innerHTML = `<option value="">全部</option>`
+        + sorted.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(metaFilterLabel(field, value))}</option>`).join("");
+      select.value = state.metaFilters[field];
+    }
+    el.sortBy.value = state.metaSort;
+    el.clearMetaFilters.hidden = !metaFiltersActive();
   }
 
   function cardHtml(photo) {
     const selected = state.selected.has(photo.id);
-    const captionTitle = photo.caption ? ` title="${escapeHtml(photo.caption)}"` : "";
+    const scene = sceneSummary(photo);
+    const stateText = stateLabel(photo);
+    const titleParts = [];
+    if (photo.caption) titleParts.push(photo.caption);
+    titleParts.push("左键查看", "右键复制图片");
+    const captionTitle = ` title="${escapeHtml(titleParts.join(" · "))}"`;
     return `
       <article class="photo-card${selected ? " selected" : ""}${photo.trashed ? " trashed" : ""}" data-id="${escapeHtml(photo.id)}" role="button" tabindex="0" aria-label="打开照片 ${escapeHtml(photo.id)}"${captionTitle}>
         <div class="thumb">
@@ -275,16 +456,18 @@
           <button class="check" type="button" data-check="${escapeHtml(photo.id)}" aria-label="选择照片 ${escapeHtml(photo.id)}" aria-pressed="${selected}">${selected ? "✓" : ""}</button>
         </div>
         <div class="card-meta">
-          <span class="card-date">${escapeHtml(formatDate(photo.createdAt))}</span>
-          <span class="card-state ${stateClass(photo)}">${stateLabel(photo)}</span>
+          <span class="card-date">${escapeHtml(formatDate(photoTime(photo)))}</span>
+          ${stateText ? `<span class="card-state ${stateClass(photo)}">${stateText}</span>` : ""}
         </div>
+        ${scene ? `<div class="card-scene">${escapeHtml(scene)}</div>` : ""}
       </article>`;
   }
 
   function rowHtml(photo) {
     const selected = state.selected.has(photo.id);
+    const scene = sceneSummary(photo);
     return `
-      <div class="row${selected ? " selected" : ""}" data-id="${escapeHtml(photo.id)}" role="button" tabindex="0" aria-label="打开照片 ${escapeHtml(photo.id)}">
+      <div class="row${selected ? " selected" : ""}" data-id="${escapeHtml(photo.id)}" role="button" tabindex="0" aria-label="打开照片 ${escapeHtml(photo.id)}" title="右键复制图片">
         <button class="check row-check" type="button" data-check="${escapeHtml(photo.id)}" aria-label="选择照片 ${escapeHtml(photo.id)}" aria-pressed="${selected}">${selected ? "✓" : ""}</button>
         <div class="row-thumb">
           <img loading="lazy" src="${imageUrl(photo.id, "thumb", 480)}" alt="">
@@ -292,10 +475,11 @@
         <div class="row-main">
           <span class="row-name">${escapeHtml(photo.id)}</span>
           ${photo.caption ? `<span class="row-caption">${escapeHtml(photo.caption)}</span>` : ""}
+          ${scene ? `<span class="row-scene">${escapeHtml(scene)}</span>` : ""}
         </div>
-        <span class="row-date">${escapeHtml(formatDate(photo.createdAt))}</span>
+        <span class="row-date">${escapeHtml(formatDate(photoTime(photo)))}</span>
         <span class="row-size">${escapeHtml(formatBytes(photo.sizeBytes))}</span>
-        <span class="row-state ${stateClass(photo)}">${stateLabel(photo)}</span>
+        <span class="row-state ${stateClass(photo)}">${escapeHtml(stateLabel(photo))}</span>
       </div>`;
   }
 
@@ -307,12 +491,19 @@
       return;
     }
     if (visible.length === 0) {
+      let strong = "没有照片";
       let message = "还没有照片，按 P 取景拍一张试试。";
-      if (state.filter === "trash") message = "删除的照片会先放在这里，避免误删。";
-      else if (state.filter === "pending") message = "没有未上传的照片。";
-      else if (state.filter === "uploaded") message = "还没有上传过照片。";
-      else if (state.filter === "favorite") message = "还没有收藏的照片。";
-      el.gallery.innerHTML = `<div class="empty-state"><strong>${state.filter === "trash" ? "回收站是空的" : "没有照片"}</strong><span>${escapeHtml(message)}</span></div>`;
+      if (metaFiltersActive()) {
+        strong = "没有符合筛选条件的照片";
+        message = "可以调整上方的元数据筛选条件。";
+      } else if (state.filter === "trash") {
+        strong = "回收站是空的";
+        message = "删除的照片会先放在这里，避免误删。";
+      } else if (state.filter === "favorite") {
+        strong = "没有收藏的照片";
+        message = "还没有收藏的照片。";
+      }
+      el.gallery.innerHTML = `<div class="empty-state"><strong>${strong}</strong><span>${escapeHtml(message)}</span></div>`;
       return;
     }
     if (state.view === "grid") {
@@ -334,22 +525,8 @@
       return;
     }
     el.selectionCount.textContent = `已选 ${count} 张`;
-    const over = count > 30;
-    const liveSelected = selectedRecords().filter((photo) => !photo.trashed);
-    const uploadedSelected = liveSelected.filter((photo) => photo.uploaded).length;
-    let blocked = false;
-    if (state.filter === "trash") {
-      el.selectionNote.textContent = "可恢复或永久删除";
-    } else if (uploadedSelected > 0) {
-      el.selectionNote.textContent = "含已上传照片，不能再次上传";
-      blocked = true;
-    } else if (over) {
-      el.selectionNote.textContent = "超过单次上限 30 张";
-      blocked = true;
-    } else {
-      el.selectionNote.textContent = "单次最多 30 张";
-    }
-    el.selectionNote.classList.toggle("over", blocked);
+    el.selectionNote.textContent = state.filter === "trash" ? "可恢复或永久删除" : "可移入回收站";
+    el.selectionNote.classList.remove("over");
     if (state.filter === "trash") {
       el.selectionActions.innerHTML = `
         <button class="btn btn-light" type="button" data-action="restore">恢复</button>
@@ -357,38 +534,18 @@
         <button class="btn btn-outline-light" type="button" data-action="clear">取消</button>`;
     } else {
       el.selectionActions.innerHTML = `
-        <button class="btn btn-light" type="button" data-action="upload"${blocked ? " disabled" : ""}>上传到网站 (${count})</button>
         <button class="btn btn-danger" type="button" data-action="delete">删除</button>
         <button class="btn btn-outline-light" type="button" data-action="clear">取消</button>`;
     }
   }
 
   function renderAll() {
+    pruneMetaFilters();
     renderSidebar();
     renderHeader();
+    renderMetaControls();
     renderGallery();
     renderSelectionBar();
-  }
-
-  function renderSiteStatus() {
-    const status = state.siteStatus;
-    if (!status) {
-      el.siteStatusText.textContent = "检查中…";
-      el.siteStatusDetail.innerHTML = "目标：和谐小镇日记 · 游戏摄影相册<br>每批最多 30 张";
-      el.siteLoginBtn.textContent = "登录";
-      return;
-    }
-    if (status.loggedIn) {
-      el.siteStatusText.textContent = `已连接：${status.username || "站点账号"}`;
-      el.siteStatusDetail.innerHTML = "目标：和谐小镇日记 · 游戏摄影相册<br>每批最多 30 张";
-      el.siteLoginBtn.textContent = "退出";
-    } else {
-      el.siteStatusText.textContent = status.message && status.message.includes("无法连接") ? "无法连接网站" : "未登录";
-      el.siteStatusDetail.innerHTML = status.message
-        ? `${escapeHtml(status.message)}<br>每批最多 30 张`
-        : "目标：和谐小镇日记 · 游戏摄影相册<br>每批最多 30 张";
-      el.siteLoginBtn.textContent = "登录";
-    }
   }
 
   function showToast(text, actionLabel = null, actionFn = null, timeout = 5000) {
@@ -417,71 +574,9 @@
   }
 
   function lockBodyIfNeeded() {
-    const anyOpen = ["viewer", "loginModal", "uploadModal", "confirmModal", "displayModal"]
+    const anyOpen = ["viewer", "confirmModal", "displayModal"]
       .some((id) => !document.getElementById(id).hidden);
     document.body.style.overflow = anyOpen ? "hidden" : "";
-  }
-
-  function openLoginModal() {
-    el.loginError.hidden = true;
-    el.loginPassword.value = "";
-    el.loginModal.hidden = false;
-    lockBodyIfNeeded();
-    el.loginUsername.focus();
-  }
-
-  function closeLoginModal() {
-    el.loginModal.hidden = true;
-    el.loginPassword.value = "";
-    lockBodyIfNeeded();
-  }
-
-  function openUploadModal() {
-    const items = selectedRecords().filter((photo) => !photo.trashed);
-    if (items.length === 0) {
-      showToast("请先选择要上传的照片");
-      return;
-    }
-    const uploadedCount = items.filter((photo) => photo.uploaded).length;
-    el.reviewGrid.innerHTML = items
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .map((photo) => `
-        <div class="review-item">
-          <div class="review-thumb"><img loading="lazy" src="${imageUrl(photo.id, "thumb", 480)}" alt=""></div>
-          <div class="review-name">${escapeHtml(photo.id)}</div>
-          <div class="review-caption">${photo.caption ? escapeHtml(photo.caption) : "未填写寄语"}</div>
-        </div>`).join("");
-    el.uploadCount.textContent = `已选 ${items.length} / 30`;
-    el.uploadError.hidden = true;
-    el.uploadError.textContent = "";
-    if (items.length > 30) {
-      el.uploadError.hidden = false;
-      el.uploadError.textContent = `已选择 ${items.length} 张，超过单次上限 30 张。请返回取消部分选择。`;
-    } else if (uploadedCount > 0) {
-      el.uploadError.hidden = false;
-      el.uploadError.textContent = `所选照片中有 ${uploadedCount} 张已经上传过，不能再次上传。请返回取消选择这些照片。`;
-    }
-    el.approveUpload.checked = false;
-    el.batchNote.value = "";
-    el.uploadConfirm.textContent = `确认上传 ${items.length} 张`;
-    el.uploadConfirm.disabled = items.length > 30;
-    el.uploadClose.disabled = false;
-    el.uploadCancel.disabled = false;
-    el.uploadModal.hidden = false;
-    lockBodyIfNeeded();
-    updateUploadConfirm();
-  }
-
-  function closeUploadModal() {
-    if (state.uploadInFlight) return;
-    el.uploadModal.hidden = true;
-    lockBodyIfNeeded();
-  }
-
-  function updateUploadConfirm() {
-    const items = selectedRecords().filter((photo) => !photo.trashed);
-    const blocked = items.length === 0 || items.length > 30 || items.some((photo) => photo.uploaded);
-    el.uploadConfirm.disabled = state.uploadInFlight || !el.approveUpload.checked || blocked;
   }
 
   function confirmAction(title, message, okLabel = "确认", danger = true) {
@@ -525,20 +620,6 @@
     }
   }
 
-  async function loadSiteStatus(force = false) {
-    try {
-      const data = await api("/api/site/status");
-      state.siteStatus = {
-        loggedIn: !!data.loggedIn,
-        username: data.username || "",
-        message: data.message || ""
-      };
-    } catch (e) {
-      state.siteStatus = { loggedIn: false, username: "", message: e.message };
-    }
-    renderSiteStatus();
-  }
-
   function visibleList() {
     return visiblePhotos();
   }
@@ -566,6 +647,32 @@
     el.flipCard.classList.remove("flipped");
   }
 
+  function renderBackMeta(photo) {
+    const metadata = photo.metadata;
+    if (!metadata) {
+      el.backMeta.innerHTML = '<div class="back-meta-item"><dt>元数据</dt><dd>未记录（可能是旧版截图）</dd></div>';
+      return;
+    }
+    const coordinates = metadata.x != null && metadata.y != null && metadata.z != null
+      ? `${Number(metadata.x).toFixed(1)}, ${Number(metadata.y).toFixed(1)}, ${Number(metadata.z).toFixed(1)}`
+      : "未记录";
+    const items = [
+      ["维度", dimensionLabel(metadata.dimension)],
+      ["天气", weatherLabel(metadata.weather)],
+      ["游戏内时间", formatGameTime(metadata)],
+      ["视野", metadata.fov != null ? `${Math.round(metadata.fov)}°` : "未记录"],
+      ["视角", cameraModeLabel(metadata.cameraMode)],
+      ["玩家", present(metadata.playerName) ? metadata.playerName : "未记录"],
+      ["服务器", present(metadata.serverName) ? metadata.serverName : "未记录"],
+      ["光影包", shaderLabel(photo)],
+      ["坐标", coordinates],
+      ["分辨率", metadata.width != null && metadata.height != null ? `${metadata.width} × ${metadata.height}` : "未记录"]
+    ];
+    el.backMeta.innerHTML = items
+      .map(([label, value]) => `<div class="back-meta-item"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`)
+      .join("");
+  }
+
   function renderViewer() {
     if (state.currentId === null) return;
     const photo = photoById(state.currentId);
@@ -582,14 +689,16 @@
     el.viewerImage.src = imageUrl(photo.id, "file");
     el.viewerImage.alt = `照片 ${photo.id}`;
     el.viewerTitle.textContent = photo.id;
-    el.viewerState.textContent = `${stateLabel(photo)}${photo.favorite ? " · 已收藏" : ""}`;
-    el.viewerMeta.textContent = `${formatDate(photo.createdAt, true)} · ${formatBytes(photo.sizeBytes)}${photo.width > 0 ? ` · ${photo.width} × ${photo.height}` : ""}`;
+    const viewerState = [stateLabel(photo), sceneSummary(photo)].filter(Boolean).join(" · ");
+    el.viewerState.textContent = viewerState || "本地照片";
+    const resolution = photoResolution(photo);
+    el.viewerMeta.textContent = `${formatDate(photoTime(photo), true)} · ${formatBytes(photo.sizeBytes)}${resolution ? ` · ${resolution.width} × ${resolution.height}` : ""}`;
     el.viewerPrev.disabled = index <= 0;
     el.viewerNext.disabled = index >= list.length - 1;
     el.viewerFavoriteBtn.textContent = photo.favorite ? "取消收藏" : "收藏";
     el.viewerRestoreBtn.hidden = !photo.trashed;
     el.viewerDeleteBtn.textContent = photo.trashed ? "永久删除" : "删除照片";
-    el.captionDate.textContent = formatDate(photo.createdAt);
+    el.captionDate.textContent = formatDate(photoTime(photo));
     if (document.activeElement !== el.captionInput) {
       el.captionInput.value = photo.caption || "";
     }
@@ -597,6 +706,7 @@
     if (!state.captionPending) {
       el.captionSaveState.textContent = "本地自动保存";
     }
+    renderBackMeta(photo);
     if (!state.animating) updateViewerFlipUi(false);
   }
 
@@ -781,7 +891,7 @@
   }
 
   async function deleteCurrentFromViewer() {
-    if (state.currentId === null || state.animating || state.uploadInFlight) return;
+    if (state.currentId === null || state.animating) return;
     const photo = photoById(state.currentId);
     if (!photo) return;
     flushCaptionSave();
@@ -912,94 +1022,6 @@
     showToast("回收站已清空");
   }
 
-  async function submitLogin(event) {
-    event.preventDefault();
-    el.loginError.hidden = true;
-    const username = el.loginUsername.value.trim();
-    const password = el.loginPassword.value;
-    if (!username || !password) {
-      el.loginError.hidden = false;
-      el.loginError.textContent = "请输入账号和密码";
-      return;
-    }
-    el.loginSubmit.disabled = true;
-    el.loginSubmit.textContent = "登录中…";
-    try {
-      const data = await api("/api/site/login", { method: "POST", body: { username, password } });
-      state.siteStatus = { loggedIn: true, username: data.username || username, message: "" };
-      renderSiteStatus();
-      el.loginPassword.value = "";
-      closeLoginModal();
-      showToast("已连接网站账号");
-    } catch (e) {
-      el.loginError.hidden = false;
-      el.loginError.textContent = e.message;
-    } finally {
-      el.loginSubmit.disabled = false;
-      el.loginSubmit.textContent = "登录";
-    }
-  }
-
-  async function logoutSite() {
-    const ok = await confirmAction("退出网站账号？", "退出后需要重新登录才能上传照片。", "退出", false);
-    if (!ok) return;
-    try {
-      await api("/api/site/logout", { method: "POST", body: {} });
-      state.siteStatus = { loggedIn: false, username: "", message: "" };
-      renderSiteStatus();
-      showToast("已退出网站账号");
-    } catch (e) {
-      showToast(`退出失败：${e.message}`);
-    }
-  }
-
-  async function submitUpload() {
-    if (state.uploadInFlight) return;
-    const items = selectedRecords().filter((photo) => !photo.trashed);
-    if (items.length === 0 || items.length > 30 || items.some((photo) => photo.uploaded)
-        || !el.approveUpload.checked) return;
-    state.uploadInFlight = true;
-    el.uploadError.hidden = true;
-    el.uploadConfirm.disabled = true;
-    el.uploadConfirm.textContent = "上传中…";
-    el.uploadClose.disabled = true;
-    el.uploadCancel.disabled = true;
-    const ids = items.map((photo) => photo.id);
-    const note = el.batchNote.value;
-    try {
-      flushCaptionSave();
-      await state.captionChain;
-      const data = await api("/api/site/upload", {
-        method: "POST",
-        body: { ids, note, approved: true }
-      });
-      state.uploadInFlight = false;
-      el.uploadModal.hidden = true;
-      state.selected.clear();
-      state.selectionMode = false;
-      lockBodyIfNeeded();
-      await loadPhotos();
-      showToast(`已上传 ${data.uploaded} 张到「游戏摄影」相册`, null, null, 6500);
-    } catch (e) {
-      state.uploadInFlight = false;
-      el.uploadClose.disabled = false;
-      el.uploadCancel.disabled = false;
-      el.uploadConfirm.textContent = `确认上传 ${items.length} 张`;
-      if (e.status === 401) {
-        el.uploadModal.hidden = true;
-        lockBodyIfNeeded();
-        state.siteStatus = { loggedIn: false, username: "", message: "请先登录网站" };
-        renderSiteStatus();
-        openLoginModal();
-        showToast("请先登录网站后再上传");
-      } else {
-        el.uploadError.hidden = false;
-        el.uploadError.textContent = e.message;
-      }
-      updateUploadConfirm();
-    }
-  }
-
   function openViewerById(id) {
     const photo = photoById(id);
     if (!photo) return;
@@ -1007,16 +1029,99 @@
   }
 
   function handleViewerKey(event) {
-    if (el.viewer.hidden || !el.confirmModal.hidden || !el.loginModal.hidden
-        || !el.uploadModal.hidden || !el.displayModal.hidden) return;
-    if (event.target && (event.target.tagName === "TEXTAREA" || event.target.tagName === "INPUT")) return;
-    if (event.key === "ArrowLeft") {
+    if (el.viewer.hidden || !el.confirmModal.hidden || !el.displayModal.hidden) return;
+    const target = event.target;
+    if (target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)) {
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (key === "a" || key === "ArrowLeft") {
       event.preventDefault();
       moveViewer(-1);
-    } else if (event.key === "ArrowRight") {
+    } else if (key === "d" || key === "ArrowRight") {
       event.preventDefault();
       moveViewer(1);
     }
+  }
+
+  function handleViewerWheel(event) {
+    if (el.viewer.hidden || state.animating) return;
+    if (!el.confirmModal.hidden || !el.displayModal.hidden) return;
+    if (!event.target || !event.target.closest) return;
+    if (event.target.closest("textarea, input")) return;
+    if (!event.deltaY) return;
+    const now = performance.now();
+    if (now - state.lastWheelNav < 180) {
+      event.preventDefault();
+      return;
+    }
+    state.lastWheelNav = now;
+    event.preventDefault();
+    moveViewer(event.deltaY > 0 ? 1 : -1);
+  }
+
+  async function fetchPhotoBlob(id) {
+    const url = new URL(`/api/photos/${encodeURIComponent(id)}/file`, location.origin);
+    if (TOKEN) url.searchParams.set("token", TOKEN);
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error(`图片读取失败（${response.status}）`);
+    return await response.blob();
+  }
+
+  async function blobToPng(blob) {
+    if (blob.type === "image/png") return blob;
+    const bitmap = await createImageBitmap(blob);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!png) throw new Error("无法转换为 PNG");
+      return png;
+    } finally {
+      if (bitmap.close) bitmap.close();
+    }
+  }
+
+  async function copyPhotoToClipboard(id) {
+    const photo = photoById(id);
+    if (!photo) return;
+    try {
+      const png = await blobToPng(await fetchPhotoBlob(id));
+      if (navigator.clipboard && typeof ClipboardItem !== "undefined") {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+        showToast("照片已复制到剪贴板，可直接粘贴发送");
+        return;
+      }
+    } catch (e) {
+      // The in-game CEF build may not support the image clipboard API; use
+      // the local server's OS clipboard fallback below.
+    }
+    try {
+      await api(`/api/photos/${encodeURIComponent(id)}/copy`, { method: "POST", body: {} });
+      showToast("照片已复制到剪贴板，可直接粘贴发送");
+    } catch (e) {
+      showToast(`复制失败：${e.message}`);
+    }
+  }
+
+  function handlePhotoContextMenu(event) {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("button, input, textarea, a")) return;
+    const item = event.target.closest("[data-id]");
+    if (!item) return;
+    event.preventDefault();
+    copyPhotoToClipboard(item.dataset.id);
+  }
+
+  function handleViewerContextMenu(event) {
+    if (el.viewer.hidden || state.currentId === null) return;
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("button, input, textarea, a")) return;
+    event.preventDefault();
+    copyPhotoToClipboard(state.currentId);
   }
 
   function initEvents() {
@@ -1041,15 +1146,26 @@
       renderAll();
     });
     el.primaryAction.addEventListener("click", () => {
-      if (state.filter === "trash") {
-        emptyTrash();
-        return;
-      }
-      if (state.selected.size > 0) {
-        openUploadModal();
-        return;
-      }
-      state.selectionMode = true;
+      if (state.filter === "trash") emptyTrash();
+    });
+    const onMetaFilterChange = () => {
+      state.metaFilters.dimension = el.filterDimension.value;
+      state.metaFilters.weather = el.filterWeather.value;
+      state.metaFilters.server = el.filterServer.value;
+      state.metaFilters.shader = el.filterShader.value;
+      state.selected.clear();
+      state.selectionMode = false;
+      renderAll();
+    };
+    for (const select of [el.filterDimension, el.filterWeather, el.filterServer, el.filterShader]) {
+      select.addEventListener("change", onMetaFilterChange);
+    }
+    el.sortBy.addEventListener("change", () => {
+      state.metaSort = el.sortBy.value;
+      renderAll();
+    });
+    el.clearMetaFilters.addEventListener("click", () => {
+      state.metaFilters = { dimension: "", weather: "", server: "", shader: "" };
       renderAll();
     });
     el.gallery.addEventListener("click", (event) => {
@@ -1088,12 +1204,12 @@
         openViewerById(id);
       }
     });
+    el.gallery.addEventListener("contextmenu", handlePhotoContextMenu);
     el.selectionActions.addEventListener("click", (event) => {
       const button = event.target.closest("[data-action]");
       if (!button) return;
       const action = button.dataset.action;
-      if (action === "upload") openUploadModal();
-      else if (action === "delete") deleteSelected();
+      if (action === "delete") deleteSelected();
       else if (action === "restore") restoreSelected();
       else if (action === "permanent") permanentDeleteSelected();
       else if (action === "clear") {
@@ -1104,7 +1220,6 @@
     });
     el.refreshBtn.addEventListener("click", () => {
       loadPhotos(true);
-      loadSiteStatus(true);
     });
     el.displayLinkBtn.addEventListener("click", async () => {
       try {
@@ -1124,23 +1239,6 @@
       }
     });
     el.closePageBtn.addEventListener("click", requestClosePage);
-    el.siteLoginBtn.addEventListener("click", () => {
-      if (state.siteStatus && state.siteStatus.loggedIn) logoutSite();
-      else openLoginModal();
-    });
-    el.loginForm.addEventListener("submit", submitLogin);
-    el.loginClose.addEventListener("click", closeLoginModal);
-    el.loginCancel.addEventListener("click", closeLoginModal);
-    el.loginModal.addEventListener("click", (event) => {
-      if (event.target === el.loginModal) closeLoginModal();
-    });
-    el.uploadClose.addEventListener("click", closeUploadModal);
-    el.uploadCancel.addEventListener("click", closeUploadModal);
-    el.uploadModal.addEventListener("click", (event) => {
-      if (event.target === el.uploadModal) closeUploadModal();
-    });
-    el.approveUpload.addEventListener("change", updateUploadConfirm);
-    el.uploadConfirm.addEventListener("click", submitUpload);
     el.confirmCancel.addEventListener("click", () => resolveConfirm(false));
     el.confirmOk.addEventListener("click", () => resolveConfirm(true));
     el.confirmModal.addEventListener("click", (event) => {
@@ -1180,6 +1278,8 @@
     el.viewerClose.addEventListener("click", closeViewer);
     el.viewerPrev.addEventListener("click", () => moveViewer(-1));
     el.viewerNext.addEventListener("click", () => moveViewer(1));
+    el.viewer.addEventListener("contextmenu", handleViewerContextMenu);
+    el.viewer.addEventListener("wheel", handleViewerWheel, { passive: false });
     el.viewerCaptionBtn.addEventListener("click", () => setFlipped(!state.flipped));
     el.viewerFavoriteBtn.addEventListener("click", toggleFavoriteInViewer);
     el.viewerRestoreBtn.addEventListener("click", restoreCurrentFromViewer);
@@ -1209,16 +1309,6 @@
       if (!el.confirmModal.hidden) {
         event.preventDefault();
         resolveConfirm(false);
-        return;
-      }
-      if (!el.loginModal.hidden) {
-        event.preventDefault();
-        closeLoginModal();
-        return;
-      }
-      if (!el.uploadModal.hidden) {
-        event.preventDefault();
-        if (!state.uploadInFlight) closeUploadModal();
         return;
       }
       if (!el.displayModal.hidden) {
@@ -1261,7 +1351,6 @@
       return;
     }
     renderAll();
-    loadSiteStatus(false);
     loadPhotos(false);
   }
 

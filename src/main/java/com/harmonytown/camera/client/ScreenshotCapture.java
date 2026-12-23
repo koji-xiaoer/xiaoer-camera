@@ -2,19 +2,25 @@ package com.harmonytown.camera.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
+import com.harmonytown.camera.photo.PhotoMetadata;
+import com.harmonytown.camera.photo.PhotoMetadataIO;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.slf4j.Logger;
 
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 public final class ScreenshotCapture {
@@ -44,37 +50,70 @@ public final class ScreenshotCapture {
             return;
         }
         String name = null;
+        NativeImage capturedImage = null;
         boolean scheduled = false;
         try {
             Path directory = ClientRuntime.photoDirectory();
             Files.createDirectories(directory);
             name = uniqueName(directory);
             Path target = directory.resolve(name);
-            NativeImage image = Screenshot.takeScreenshot(minecraft.getMainRenderTarget());
-            if (image == null) {
+            capturedImage = Screenshot.takeScreenshot(minecraft.getMainRenderTarget());
+            if (capturedImage == null) {
                 notifyMessage(minecraft, Component.translatable("message.harmonycamera.save_error", "no image"));
                 return;
             }
+            final NativeImage image = capturedImage;
             final String fileName = name;
+            PhotoMetadata collectedMetadata = null;
+            String collectionFailure = null;
+            try {
+                collectedMetadata = collectMetadata(minecraft, image);
+            } catch (Exception e) {
+                collectionFailure = errorMessage(e);
+                LOGGER.warn("Could not collect Harmony Camera metadata", e);
+            }
+            final PhotoMetadata metadata = collectedMetadata;
+            final String preWriteMetadataFailure = collectionFailure;
             Util.ioPool().execute(() -> {
-                String failure = null;
+                String imageFailure = null;
+                String metadataFailure = preWriteMetadataFailure;
                 try {
-                    image.writeToFile(target.toFile());
-                } catch (Exception e) {
-                    failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                    LOGGER.warn("Could not save Harmony Camera photo", e);
+                    try {
+                        image.writeToFile(target.toFile());
+                    } catch (Exception e) {
+                        imageFailure = errorMessage(e);
+                        LOGGER.warn("Could not save Harmony Camera photo", e);
+                    } finally {
+                        image.close();
+                    }
+                    if (imageFailure == null && metadata != null) {
+                        try {
+                            PhotoMetadataIO.write(target, metadata);
+                        } catch (Exception e) {
+                            metadataFailure = errorMessage(e);
+                            LOGGER.warn("Could not save Harmony Camera metadata", e);
+                        }
+                    }
+                    if (imageFailure == null && metadata == null && metadataFailure == null) {
+                        metadataFailure = "metadata unavailable";
+                    }
                 } finally {
-                    image.close();
                     RESERVED_NAMES.remove(fileName);
                 }
-                final String error = failure;
+                final String imageError = imageFailure;
+                final String metadataError = metadataFailure;
                 minecraft.execute(() -> {
                     if (minecraft.player == null) {
                         return;
                     }
-                    Component message = error == null
-                            ? Component.translatable("message.harmonycamera.saved", fileName)
-                            : Component.translatable("message.harmonycamera.save_error", error);
+                    Component message;
+                    if (imageError != null) {
+                        message = Component.translatable("message.harmonycamera.save_error", imageError);
+                    } else if (metadataError != null) {
+                        message = Component.translatable("message.harmonycamera.saved_metadata_error", metadataError);
+                    } else {
+                        message = Component.translatable("message.harmonycamera.saved", fileName);
+                    }
                     minecraft.player.displayClientMessage(message, true);
                 });
             });
@@ -82,11 +121,73 @@ public final class ScreenshotCapture {
         } catch (Exception e) {
             LOGGER.warn("Could not capture Harmony Camera photo", e);
             notifyMessage(minecraft, Component.translatable("message.harmonycamera.save_error",
-                    e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+                    errorMessage(e)));
         } finally {
-            if (!scheduled && name != null) {
-                RESERVED_NAMES.remove(name);
+            if (!scheduled) {
+                if (capturedImage != null) {
+                    capturedImage.close();
+                }
+                if (name != null) {
+                    RESERVED_NAMES.remove(name);
+                }
             }
+        }
+    }
+
+    private static String errorMessage(Exception e) {
+        return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+    }
+
+    private static PhotoMetadata collectMetadata(Minecraft minecraft, NativeImage image) {
+        PhotoMetadata metadata = new PhotoMetadata();
+        metadata.capturedAt = OffsetDateTime.now().toString();
+        if (minecraft.player != null) {
+            metadata.playerName = minecraft.player.getGameProfile().getName();
+            metadata.x = minecraft.player.getX();
+            metadata.y = minecraft.player.getY();
+            metadata.z = minecraft.player.getZ();
+        }
+        if (minecraft.level != null) {
+            metadata.dimension = minecraft.level.dimension().location().toString();
+            metadata.dayTime = minecraft.level.getDayTime();
+            metadata.day = metadata.dayTime / 24000L;
+            metadata.weather = minecraft.level.isThundering() ? "thunder"
+                    : minecraft.level.isRaining() ? "rain" : "clear";
+        }
+        metadata.fov = CameraController.currentFov();
+        metadata.width = image.getWidth();
+        metadata.height = image.getHeight();
+        metadata.cameraMode = minecraft.options.getCameraType().name().toLowerCase(Locale.ROOT);
+        metadata.serverName = currentServerName(minecraft);
+        metadata.shaderPack = currentShaderPack();
+        return metadata;
+    }
+
+    private static String currentServerName(Minecraft minecraft) {
+        ServerData server = minecraft.getCurrentServer();
+        if (server != null) {
+            return server.name == null ? "" : server.name;
+        }
+        if (minecraft.getSingleplayerServer() != null) {
+            String name = minecraft.getSingleplayerServer().getWorldData().getLevelName();
+            return name == null ? "" : name;
+        }
+        return "";
+    }
+
+    private static String currentShaderPack() {
+        try {
+            Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+            Method inUse = iris.getMethod("isPackInUseQuick");
+            if (!Boolean.TRUE.equals(inUse.invoke(null))) {
+                return null;
+            }
+            Method current = iris.getMethod("getCurrentPackName");
+            Object name = current.invoke(null);
+            return name == null ? null : name.toString();
+        } catch (Throwable ignored) {
+            // No Oculus/Iris (or an incompatible version): shader is unknown.
+            return null;
         }
     }
 

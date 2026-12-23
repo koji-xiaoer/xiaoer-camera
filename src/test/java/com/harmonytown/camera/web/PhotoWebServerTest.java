@@ -20,7 +20,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -51,7 +50,7 @@ class PhotoWebServerTest {
         Files.createDirectories(photos);
         writePng(photos.resolve("a.png"), 640, 360);
         writePng(photos.resolve("b.png"), 320, 180);
-        server = new PhotoWebServer(photos, tempDir.resolve("session.json"), URI.create("http://127.0.0.1:1"));
+        server = new PhotoWebServer(photos);
         server.start();
         base = "http://127.0.0.1:" + server.port();
         adminToken = queryValue(server.managementUrl(false), "token");
@@ -113,6 +112,8 @@ class PhotoWebServerTest {
 
     @Test
     void trashRestoreAndPermanentDelete() throws Exception {
+        Files.writeString(tempDir.resolve("photos").resolve("a.png.json"),
+                "{\"serverName\":\"Secret Server\",\"x\":1.5,\"y\":2.5,\"z\":3.5}");
         HttpResponse<String> delete = post("/api/photos/delete", adminToken, ids("a.png"));
         assertEquals(200, delete.statusCode());
 
@@ -126,6 +127,7 @@ class PhotoWebServerTest {
 
         assertEquals(200, post("/api/photos/permanent-delete", adminToken, ids("a.png")).statusCode());
         assertFalse(Files.exists(tempDir.resolve("photos").resolve("a.png")));
+        assertFalse(Files.exists(tempDir.resolve("photos").resolve("a.png.json")));
     }
 
     @Test
@@ -144,23 +146,40 @@ class PhotoWebServerTest {
     }
 
     @Test
-    void rejectsTraversalAndOversizedOrUnapprovedUploads() throws Exception {
+    void rejectsTraversalAndRemovedRemoteEndpoints() throws Exception {
         HttpResponse<String> traversal = get("/api/photos/..%2Fsecret.png/file?token=" + adminToken, null);
         assertEquals(404, traversal.statusCode());
+        assertEquals(404, post("/api/site/upload", adminToken, new JsonObject()).statusCode());
+        assertEquals(404, post("/api/site/login", adminToken, new JsonObject()).statusCode());
+        assertEquals(404, get("/api/site/status", adminToken).statusCode());
+    }
 
-        JsonObject unapproved = new JsonObject();
-        unapproved.add("ids", array("a.png"));
-        unapproved.addProperty("approved", false);
-        assertEquals(400, post("/api/site/upload", adminToken, unapproved).statusCode());
+    @Test
+    void metadataIsVisibleToTheManagerButNeverToTheDisplay() throws Exception {
+        Files.writeString(tempDir.resolve("photos").resolve("a.png.json"),
+                "{\"schemaVersion\":1,\"playerName\":\"Alice\",\"serverName\":\"Secret Server\","
+                        + "\"dimension\":\"minecraft:overworld\",\"x\":1.5,\"y\":2.5,\"z\":3.5,"
+                        + "\"weather\":\"rain\",\"fov\":70.0,\"width\":640,\"height\":360,"
+                        + "\"shaderPack\":\"Test Shader\"}");
 
-        JsonObject tooMany = new JsonObject();
-        JsonArray ids = new JsonArray();
-        for (int i = 0; i < 31; i++) {
-            ids.add("a.png");
-        }
-        tooMany.add("ids", ids);
-        tooMany.addProperty("approved", true);
-        assertEquals(400, post("/api/site/upload", adminToken, tooMany).statusCode());
+        JsonObject management = json(get("/api/photos", adminToken));
+        JsonObject managedPhoto = findPhoto(management, "a.png");
+        JsonObject metadata = managedPhoto.getAsJsonObject("metadata");
+        assertEquals("Alice", metadata.get("playerName").getAsString());
+        assertEquals("Secret Server", metadata.get("serverName").getAsString());
+        assertEquals(1.5, metadata.get("x").getAsDouble());
+
+        JsonObject display = json(get("/api/display/photos", displayToken));
+        JsonObject displayPhoto = findPhoto(display, "a.png");
+        assertFalse(displayPhoto.has("metadata"));
+        assertFalse(displayPhoto.has("serverName"));
+        assertFalse(displayPhoto.has("x"));
+    }
+
+    @Test
+    void copyEndpointRequiresAdminTokenAndExistingPhoto() throws Exception {
+        assertEquals(401, post("/api/photos/a.png/copy", displayToken, new JsonObject()).statusCode());
+        assertEquals(404, post("/api/photos/missing.png/copy", adminToken, new JsonObject()).statusCode());
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.harmonytown.camera.client;
 
-import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -18,7 +17,6 @@ public final class CameraController {
     private static boolean active;
     private static float fov = 70.0f;
     private static float lastFov = 70.0f;
-    private static CameraType previousCameraType = CameraType.FIRST_PERSON;
 
     private CameraController() {
     }
@@ -40,8 +38,6 @@ public final class CameraController {
         if (minecraft.player == null || minecraft.level == null) {
             return;
         }
-        previousCameraType = minecraft.options.getCameraType();
-        minecraft.options.setCameraType(CameraType.FIRST_PERSON);
         fov = lastFov > 0.0f ? lastFov : minecraft.options.fov().get().floatValue();
         if (fov < MIN_FOV) fov = MIN_FOV;
         if (fov > MAX_FOV) fov = MAX_FOV;
@@ -55,10 +51,6 @@ public final class CameraController {
         }
         active = false;
         ScreenshotCapture.cancelPending();
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.options.getCameraType() != previousCameraType) {
-            minecraft.options.setCameraType(previousCameraType);
-        }
     }
 
     public static void tick() {
@@ -70,9 +62,10 @@ public final class CameraController {
             exit();
             return;
         }
-        if (minecraft.options.getCameraType() != CameraType.FIRST_PERSON) {
-            minecraft.options.setCameraType(CameraType.FIRST_PERSON);
-        }
+    }
+
+    public static float currentFov() {
+        return fov;
     }
 
     public static void onFov(ViewportEvent.ComputeFov event) {

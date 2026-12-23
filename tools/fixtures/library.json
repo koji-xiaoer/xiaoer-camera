@@ -1,0 +1,48 @@
+{
+  "photos": [
+    {
+      "id": "2026-12-20_19-44-05.png",
+      "createdAt": 1797767045000,
+      "fileMtime": 1797767045000,
+      "sizeBytes": 131222,
+      "width": 960,
+      "height": 540,
+      "caption": "旧版截图：还没有 sidecar 元数据",
+      "favorite": false,
+      "trashed": false
+    },
+    {
+      "id": "2026-12-22_21-16-52.png",
+      "createdAt": 1798003800000,
+      "fileMtime": 1797945412000,
+      "sizeBytes": 77266,
+      "width": 960,
+      "height": 540,
+      "caption": "星星落进了草地",
+      "favorite": true,
+      "trashed": false
+    },
+    {
+      "id": "2026-12-23_12-48-03.png",
+      "createdAt": 1798001283000,
+      "fileMtime": 1798001283000,
+      "sizeBytes": 114401,
+      "width": 960,
+      "height": 540,
+      "caption": "下界的雷暴",
+      "favorite": false,
+      "trashed": false
+    },
+    {
+      "id": "2026-12-23_13-02-11.png",
+      "createdAt": 1798002131000,
+      "fileMtime": 1798002131000,
+      "sizeBytes": 88645,
+      "width": 960,
+      "height": 540,
+      "caption": "末地之外的雨声",
+      "favorite": true,
+      "trashed": false
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-23T13:02:11+08:00",
+  "playerName": "Tester",
+  "serverName": "单人世界",
+  "dimension": "minecraft:the_end",
+  "x": 0.5,
+  "y": 64.0,
+  "z": 0.5,
+  "dayTime": 148194000,
+  "day": 6174,
+  "weather": "rain",
+  "fov": 90.0,
+  "width": 960,
+  "height": 540,
+  "shaderPack": "Test Shader",
+  "cameraMode": "third_person_front"
+}

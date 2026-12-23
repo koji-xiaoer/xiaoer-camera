@@ -15,7 +15,6 @@ import java.nio.file.Path;
 
 public final class ClientRuntime {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final String DEFAULT_SITE = "https://harmonytown-nb.3q.hair";
     private static PhotoWebServer server;
 
     private ClientRuntime() {
@@ -33,9 +32,7 @@ public final class ClientRuntime {
         }
         Path gameDirectory = Minecraft.getInstance().gameDirectory.toPath();
         Path photos = gameDirectory.resolve("photos").resolve("harmony-camera");
-        Path cookieFile = gameDirectory.resolve("config").resolve("harmonycamera").resolve("site-session.json");
-        String siteBase = System.getProperty("harmonycamera.siteBaseUrl", DEFAULT_SITE);
-        PhotoWebServer started = new PhotoWebServer(photos, cookieFile, URI.create(siteBase));
+        PhotoWebServer started = new PhotoWebServer(photos);
         started.start();
         server = started;
         LOGGER.info("Local photo manager listening on 127.0.0.1:{}", started.port());

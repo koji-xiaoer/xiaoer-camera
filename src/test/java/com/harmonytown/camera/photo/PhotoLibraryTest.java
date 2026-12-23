@@ -47,21 +47,17 @@ class PhotoLibraryTest {
         assertEquals(180, a.height);
         assertTrue(a.sizeBytes > 0);
         assertFalse(a.trashed);
-        assertFalse(a.uploaded);
         assertEquals("", a.caption);
     }
 
     @Test
-    void persistsCaptionFavoriteAndUploadedState() throws Exception {
+    void persistsCaptionAndFavoriteState() throws Exception {
         writePng(tempDir.resolve("a.png"), 10, 10);
         PhotoLibrary library = new PhotoLibrary(tempDir);
 
         library.update("a.png", record -> {
             record.caption = "午后的风";
             record.favorite = true;
-            record.uploaded = true;
-            record.siteFile = "site-a.jpg";
-            record.uploadedAt = 1234L;
         });
 
         PhotoLibrary reloaded = new PhotoLibrary(tempDir);
@@ -69,9 +65,94 @@ class PhotoLibraryTest {
         assertNotNull(record);
         assertEquals("午后的风", record.caption);
         assertTrue(record.favorite);
-        assertTrue(record.uploaded);
-        assertEquals("site-a.jpg", record.siteFile);
-        assertEquals(1234L, record.uploadedAt);
+    }
+
+    @Test
+    void readsSidecarMetadataAndDeletesItWithThePhoto() throws Exception {
+        Path image = tempDir.resolve("a.png");
+        writePng(image, 10, 10);
+        PhotoMetadata metadata = new PhotoMetadata();
+        metadata.playerName = "Alice";
+        metadata.serverName = "Secret Server";
+        metadata.dimension = "minecraft:overworld";
+        metadata.x = 1.5;
+        metadata.y = 70.0;
+        metadata.z = -3.5;
+        metadata.dayTime = 12345L;
+        metadata.day = 0L;
+        metadata.weather = "rain";
+        metadata.fov = 70.0f;
+        metadata.width = 10;
+        metadata.height = 10;
+        metadata.shaderPack = "Test Shader";
+        PhotoMetadataIO.write(image, metadata);
+
+        PhotoLibrary library = new PhotoLibrary(tempDir);
+        PhotoRecord record = library.find("a.png");
+        assertNotNull(record);
+        assertNotNull(record.metadata);
+        assertEquals("Alice", record.metadata.playerName);
+        assertEquals("Secret Server", record.metadata.serverName);
+        assertEquals(1.5, record.metadata.x);
+        assertEquals("Test Shader", record.metadata.shaderPack);
+        assertFalse(Files.readString(tempDir.resolve("library.json")).contains("Secret Server"));
+
+        library.deleteToTrash(List.of("a.png"));
+        library.permanentDelete(List.of("a.png"));
+        assertFalse(Files.exists(image));
+        assertFalse(Files.exists(PhotoMetadataIO.sidecarOf(image)));
+    }
+
+    @Test
+    void ignoresCorruptEmptyAndFutureSidecars() throws Exception {
+        Path a = tempDir.resolve("a.png");
+        Path b = tempDir.resolve("b.png");
+        Path c = tempDir.resolve("c.png");
+        writePng(a, 10, 10);
+        writePng(b, 10, 10);
+        writePng(c, 10, 10);
+        Files.writeString(PhotoMetadataIO.sidecarOf(a), "{not valid json");
+        Files.writeString(PhotoMetadataIO.sidecarOf(b), "");
+        Files.writeString(PhotoMetadataIO.sidecarOf(c), "{\"schemaVersion\":2,\"serverName\":\"future\"}");
+
+        PhotoLibrary library = new PhotoLibrary(tempDir);
+
+        assertNull(library.find("a.png").metadata);
+        assertNull(library.find("b.png").metadata);
+        assertNull(library.find("c.png").metadata);
+        assertEquals(3, library.list().size());
+    }
+
+    @Test
+    void emptyTrashRemovesSidecars() throws Exception {
+        Path image = tempDir.resolve("a.png");
+        writePng(image, 10, 10);
+        PhotoMetadataIO.write(image, new PhotoMetadata());
+        PhotoLibrary library = new PhotoLibrary(tempDir);
+        library.deleteToTrash(List.of("a.png"));
+
+        assertEquals(1, library.emptyTrash());
+
+        assertNull(library.find("a.png"));
+        assertFalse(Files.exists(PhotoMetadataIO.sidecarOf(image)));
+    }
+
+    @Test
+    void loadsLegacyIndexAndDropsRemoteFields() throws Exception {
+        writePng(tempDir.resolve("a.png"), 10, 10);
+        Files.writeString(tempDir.resolve("library.json"),
+                "{\"photos\":[{\"id\":\"a.png\",\"createdAt\":123,\"caption\":\"old\",\"favorite\":true,"
+                        + "\"uploaded\":true,\"siteFile\":\"site-a.jpg\",\"uploadedAt\":42}]}");
+
+        PhotoLibrary library = new PhotoLibrary(tempDir);
+
+        PhotoRecord record = library.find("a.png");
+        assertNotNull(record);
+        assertEquals("old", record.caption);
+        assertTrue(record.favorite);
+        String index = Files.readString(tempDir.resolve("library.json"));
+        assertFalse(index.contains("uploaded"));
+        assertFalse(index.contains("siteFile"));
     }
 
     @Test

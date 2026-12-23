@@ -224,7 +224,6 @@ test {
 }
 
 def webDevPhotoDir = layout.buildDirectory.dir('web-dev/photos')
-def webDevCookieFile = layout.buildDirectory.file('web-dev/site-session.json')
 
 tasks.register('prepareWebDevFixtures', Copy) {
     from 'tools/fixtures'
@@ -237,10 +236,6 @@ tasks.register('webDev', JavaExec) {
     dependsOn 'prepareWebDevFixtures'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.harmonytown.camera.web.WebDevMain'
-    args = [
-            project.findProperty('webPhotos') ?: webDevPhotoDir.get().asFile.absolutePath,
-            project.findProperty('webCookie') ?: webDevCookieFile.get().asFile.absolutePath,
-            project.findProperty('webSite') ?: 'http://127.0.0.1:18080'
-    ]
+    args = [project.findProperty('webPhotos') ?: webDevPhotoDir.get().asFile.absolutePath]
     standardInput = System.in
 }

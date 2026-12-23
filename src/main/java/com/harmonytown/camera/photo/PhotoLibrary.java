@@ -76,12 +76,12 @@ public final class PhotoLibrary {
                     record.fileMtime = mtime;
                     record.createdAt = record.createdAt > 0 ? record.createdAt : record.fileMtime;
                     record.caption = record.caption == null ? "" : record.caption;
-                    record.siteFile = record.siteFile == null ? "" : record.siteFile;
                     if (changed || record.width <= 0 || record.height <= 0) {
                         int[] dimensions = readDimensions(file);
                         record.width = dimensions[0];
                         record.height = dimensions[1];
                     }
+                    record.metadata = PhotoMetadataIO.read(file);
                     next.put(id, record);
                 }
             }
@@ -115,7 +115,6 @@ public final class PhotoLibrary {
         PhotoRecord record = require(id);
         mutator.accept(record);
         record.caption = record.caption == null ? "" : record.caption;
-        record.siteFile = record.siteFile == null ? "" : record.siteFile;
         writeIndex();
         return record.copy();
     }
@@ -158,6 +157,7 @@ public final class PhotoLibrary {
                 continue;
             }
             Files.deleteIfExists(root.resolve(id));
+            Files.deleteIfExists(PhotoMetadataIO.sidecarOf(root.resolve(id)));
             removed++;
         }
         if (removed > 0) {
@@ -255,7 +255,13 @@ public final class PhotoLibrary {
 
     private void writeIndex() throws IOException {
         IndexData data = new IndexData();
-        data.photos = new ArrayList<>(records.values());
+        data.photos = new ArrayList<>();
+        for (PhotoRecord record : records.values()) {
+            PhotoRecord indexed = record.copy();
+            // Sidecars are authoritative; never duplicate metadata in the index.
+            indexed.metadata = null;
+            data.photos.add(indexed);
+        }
         Path temp = root.resolve(INDEX_FILE + "." + UUID.randomUUID() + ".tmp");
         try {
             Files.writeString(temp, GSON.toJson(data), StandardCharsets.UTF_8);
