@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>更好的拍照截图管理 · 照片管理</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">照</div>
+      <div>
+        <div class="brand-name">更好的拍照截图管理</div>
+        <div class="brand-sub">本地拍照 · 截图管理</div>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="照片筛选">
+      <p class="nav-label">照片库</p>
+      <button class="nav-item active" type="button" data-filter="all">全部照片</button>
+      <button class="nav-item" type="button" data-filter="favorite">收藏 <span class="nav-count" id="countFavorite"></span></button>
+      <button class="nav-item" type="button" data-filter="trash">回收站 <span class="nav-count" id="countTrash"></span></button>
+    </nav>
+
+    <p class="side-hint">左键查看 · 右键复制图片<br>全屏：滚轮 / A·D / ← → 切换</p>
+
+    <div class="sidebar-spacer"></div>
+
+    <div class="sidebar-actions">
+      <button class="side-link" type="button" id="refreshBtn">刷新照片</button>
+      <button class="side-link" type="button" id="displayLinkBtn">展示链接</button>
+      <button class="side-link" type="button" id="openFolderBtn">打开照片文件夹</button>
+      <button class="side-link danger" type="button" id="closePageBtn" hidden>关闭管理页</button>
+    </div>
+  </aside>
+
+  <main class="canvas">
+    <header class="canvas-head">
+      <div>
+        <h1 class="canvas-title" id="pageTitle">全部照片</h1>
+        <p class="canvas-meta" id="pageMeta">载入中…</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-secondary" type="button" id="viewToggle">列表视图</button>
+        <button class="btn btn-secondary" type="button" id="selectModeBtn">多选</button>
+        <button class="btn btn-danger" type="button" id="primaryAction" hidden>清空回收站</button>
+      </div>
+    </header>
+
+    <section class="meta-bar" id="metaBar" aria-label="元数据筛选和排序">
+      <div class="meta-filters">
+        <label class="meta-control"><span>维度</span><select id="filterDimension" aria-label="按维度筛选"></select></label>
+        <label class="meta-control"><span>天气</span><select id="filterWeather" aria-label="按天气筛选"></select></label>
+        <label class="meta-control"><span>服务器</span><select id="filterServer" aria-label="按服务器筛选"></select></label>
+        <label class="meta-control"><span>光影</span><select id="filterShader" aria-label="按光影筛选"></select></label>
+      </div>
+      <div class="meta-sort">
+        <label class="meta-control"><span>排序</span>
+          <select id="sortBy" aria-label="照片排序">
+            <option value="newest">拍摄时间（新→旧）</option>
+            <option value="oldest">拍摄时间（旧→新）</option>
+            <option value="fovHigh">FOV（高→低）</option>
+            <option value="fovLow">FOV（低→高）</option>
+            <option value="dayNew">游戏内天数（新→旧）</option>
+            <option value="dayOld">游戏内天数（旧→新）</option>
+          </select>
+        </label>
+        <button class="text-btn meta-clear" type="button" id="clearMetaFilters">清除筛选</button>
+      </div>
+    </section>
+
+    <section class="gallery" id="gallery" data-view="grid" aria-label="照片列表"></section>
+
+    <div class="selection-bar" id="selectionBar" hidden aria-live="polite">
+      <span class="selection-count" id="selectionCount">已选 0 张</span>
+      <span class="selection-note" id="selectionNote">可移入回收站</span>
+      <span class="selection-actions" id="selectionActions"></span>
+    </div>
+  </main>
+</div>
+
+<div class="overlay viewer-overlay" id="viewer" hidden>
+  <section class="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+    <header class="viewer-top">
+      <div>
+        <p class="viewer-kicker">全屏查看</p>
+        <h2 class="viewer-title" id="viewerTitle">文件名</h2>
+        <p class="viewer-state" id="viewerState"></p>
+      </div>
+      <div class="viewer-top-actions">
+        <button class="btn" type="button" id="viewerPrev">上一张</button>
+        <button class="btn" type="button" id="viewerNext">下一张</button>
+        <button class="btn" type="button" id="viewerClose">关闭</button>
+      </div>
+    </header>
+    <div class="viewer-stage">
+      <div class="flip-scene">
+        <div class="flip-card" id="flipCard">
+          <div class="flip-face flip-front" id="flipFront">
+            <img class="front-image" id="viewerImage" alt="" draggable="false">
+          </div>
+          <div class="flip-face flip-back" id="flipBack" aria-hidden="true" inert>
+            <div class="back-paper">
+              <div class="back-head">
+                <div>
+                  <p class="back-kicker">写在照片背面</p>
+                  <h3>寄语</h3>
+                </div>
+                <span class="back-date" id="captionDate"></span>
+              </div>
+              <label class="sr-only" for="captionInput">照片寄语</label>
+              <textarea class="caption-input" id="captionInput" maxlength="200" placeholder="写一句给这张照片的话…"></textarea>
+              <div class="caption-foot">
+                <span id="captionCount">0 / 200</span>
+                <span id="captionSaveState">本地自动保存</span>
+              </div>
+              <dl class="back-meta" id="backMeta" aria-label="照片元数据"></dl>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer class="viewer-bottom">
+      <div class="viewer-meta" id="viewerMeta"></div>
+      <div class="viewer-actions">
+        <button class="btn" type="button" id="viewerCaptionBtn" aria-expanded="false">翻看寄语</button>
+        <button class="btn" type="button" id="viewerFavoriteBtn">收藏</button>
+        <button class="btn" type="button" id="viewerRestoreBtn" hidden>恢复照片</button>
+        <button class="btn btn-danger" type="button" id="viewerDeleteBtn">删除照片</button>
+      </div>
+    </footer>
+  </section>
+</div>
+
+<div class="overlay" id="confirmModal" hidden>
+  <section class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">确认操作</h2>
+    <p class="confirm-message" id="confirmMessage"></p>
+    <div class="modal-foot">
+      <button class="btn btn-secondary" type="button" id="confirmCancel">取消</button>
+      <button class="btn btn-danger" type="button" id="confirmOk">确认</button>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="displayModal" hidden>
+  <section class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="displayTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="displayTitle">只读展示链接</h2>
+        <p class="modal-sub">可放进 WebDisplays 屏幕；只读，不能管理或修改。</p>
+      </div>
+      <button class="btn btn-quiet" type="button" id="displayClose">关闭</button>
+    </div>
+    <input class="display-link" id="displayLink" type="text" readonly>
+    <p class="form-note">这个链接只在你当前客户端有效；其他玩家无法访问你的本机照片。</p>
+    <div class="modal-foot">
+      <button class="btn btn-secondary" type="button" id="copyDisplayLink">复制</button>
+      <button class="btn btn-primary" type="button" id="displayDone">完成</button>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast" hidden role="status">
+  <span id="toastText"></span>
+  <button type="button" id="toastAction" hidden></button>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

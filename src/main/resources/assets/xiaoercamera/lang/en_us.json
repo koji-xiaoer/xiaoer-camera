@@ -1,0 +1,13 @@
+{
+  "key.categories.xiaoercamera": "Better Photo & Screenshot Manager",
+  "key.xiaoercamera.viewfinder": "Toggle Camera Viewfinder",
+  "key.xiaoercamera.management": "Open Photo Manager",
+  "hud.xiaoercamera.hint": "LMB Shoot · Scroll Zoom · F5 View · Esc Exit",
+  "message.xiaoercamera.saved": "Photo saved: %s",
+  "message.xiaoercamera.save_error": "Could not save photo: %s",
+  "message.xiaoercamera.saved_metadata_error": "Photo saved, but metadata could not be written: %s",
+  "message.xiaoercamera.manager_fallback": "Opened the photo manager in your browser",
+  "message.xiaoercamera.web_error": "Could not start the photo manager: %s",
+  "screen.xiaoercamera.manager": "Better Photo & Screenshot Manager",
+  "screen.xiaoercamera.loading": "Opening photo manager…"
+}

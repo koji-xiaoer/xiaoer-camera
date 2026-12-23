@@ -1,33 +1,35 @@
-# 更好的拍照截图管理
+# 更好的拍照截图管理（xiaoer-camera）
 
 面向 Minecraft Forge 1.20.1 的**客户端拍照与本地截图管理模组**：不依赖 Minecraft 服务器。按 `P` 进入取景、左键拍照并保存本地 PNG 与 sidecar 元数据；按 `M` 打开纯本地 Web 照片管理页。当前版本不包含站点登录、上传、发帖，也不提供任何上传服务器接口。
 
-![当前效果：照片管理页（新名称）](效果截图/v2.1.0-管理页-1440.png)
+![当前效果：照片管理页（新名称）](效果截图/v3.0.0-管理页-1440.png)
 
 ## 当前状态
 
-- 版本 / 日期：v2.1.0 / 2026-12-23
-- 状态：显示名称已改为“更好的拍照截图管理”，客户端拍照、元数据落盘、纯本地管理页、第三视角取景和浏览器交互已实现；Forge 构建与 26 项 JUnit 测试通过，Playwright 页面验证通过。
-- 构建产物：[build/libs/harmonycamera-2.1.0.jar](build/libs/harmonycamera-2.1.0.jar)
+- 版本 / 日期：v3.0.0 / 2026-12-23
+- 状态：项目、仓库、modId、Java 包、主类和照片目录已统一改为 `xiaoer-camera` 对应命名；客户端拍照、元数据落盘、纯本地管理页、第三视角取景和浏览器交互已实现；Forge 构建与 28 项 JUnit 测试通过，Playwright 页面验证通过。
+- 构建产物：运行 `./gradlew build` 生成 `build/libs/xiaoer-camera-3.0.0.jar`（本地构建；公开发布包需另建 Release）。
 - 构建环境：Forge 1.20.1-47.4.16、JDK 17。MCEF 2.x 是可选依赖；未安装 MCEF 时管理页改用系统浏览器。
-- 内部标识：为兼容已有照片、旧版存档和外部引用，内部 `modId` 仍为 `harmonycamera`，Java 包名和照片目录仍为 `.minecraft/photos/harmony-camera/`；显示名、界面、资源和当前文档使用新名称。
-- 当前设计：[v2.1.0 纯本地照片库设计](docs/specs/2026-12-23-harmony-camera-v2-local.md)；动画说明见 [翻转寄语动画](docs/design/flip-animation.md)；文档索引见 [docs/README.md](docs/README.md)。
+- 内部标识：`modId=xiaoercamera`，Java 包为 `com.xiaoer.camera`，主类为 `XiaoerCamera`，作者为 `koji-xiaoer`；照片目录为 `.minecraft/photos/xiaoer-camera/`。旧目录会在首次使用时自动迁移。
+- 仓库：[Gitee](https://gitee.com/CGWP/xiaoer-camera) · [GitHub](https://github.com/koji-xiaoer/xiaoer-camera)
+- 当前设计：[v3.0.0 纯本地照片库设计](docs/specs/2026-12-23-xiaoer-camera-local.md)；动画说明见 [翻转寄语动画](docs/design/flip-animation.md)；文档索引见 [docs/README.md](docs/README.md)。
 - 收录审计：[通用 Mod 规范与收录否决项审计](docs/audits/2026-12-23-mod-compliance-audit.md)。
 - 历史与旧版本：[历史迭代索引](历史迭代/README.md)
 
 ### 安装
 
-- 把 [build/libs/harmonycamera-2.1.0.jar](build/libs/harmonycamera-2.1.0.jar) 放进 `.minecraft/mods/`。
+- 先移除旧版 `harmonycamera-*.jar`，再把构建出的 `build/libs/xiaoer-camera-3.0.0.jar` 放进 `.minecraft/mods/`。
 - 需要 Forge 1.20.1；MCEF 2.x 可选，用于游戏内管理页。WebDisplays 不是前置。
-- 首次取景保存后，照片与同名 `.json` sidecar 会出现在 `.minecraft/photos/harmony-camera/`。
+- 首次取景保存后，照片与同名 `.json` sidecar 会出现在 `.minecraft/photos/xiaoer-camera/`。
 
 ## 本轮变更
 
-- 显示名称改为“更好的拍照截图管理”，同步更新管理页、只读展示页、按键分类、屏幕标题、模组元数据、资源包描述和当前文档。
-- 清除当前界面、模组说明和文档中的特定服务器品牌（如旧界面副标题）；内部 `modId`、包名和照片目录保留兼容性。
-- 新增原创 256×256 模组图标 `logo.png`，在 `mods.toml` 中配置 `logoFile` 并补充灵感来源 credits；资源处理显式使用 UTF-8。
-- 按通用 Mod 规范与 18 项收录否决项完成审计，逐条结论见 [审计报告](docs/audits/2026-12-23-mod-compliance-audit.md)。
-- 功能沿用 v2.0.1：sidecar 元数据、筛选排序、第三视角、右键复制、查看器切换与纯本地管理；当前构建不包含上传服务器接口。
+- 项目目录改为 `xiaoer-camera`；`modId` 改为 `xiaoercamera`，Java 包改为 `com.xiaoer.camera`，主类改为 `XiaoerCamera`，jar 名改为 `xiaoer-camera-3.0.0.jar`。
+- 照片目录改为 `.minecraft/photos/xiaoer-camera/`；首次运行自动把旧 `harmony-camera` 目录整体迁移过来，两个目录同时存在时保持原样不覆盖。
+- 管理/展示 API 令牌头改为 `X-Xiaoer-Token` / `X-Xiaoer-Display-Token`，页面会话存储键改为 `xiaoer_token`；旧浏览器标签需要从游戏内重新按 `M` 打开。
+- 作者改为 `koji-xiaoer`；当前界面、模组说明、语言键、线程名和当前文档中的旧项目内部标识已替换。
+- 新增原创 256×256 模组图标 `logo.png`；版本升级为 `3.0.0`，并更新仓库链接、设计/审计文档和 v3.0.0 截图。
+- 功能沿用 v2.1.0：sidecar 元数据、筛选排序、第三视角、右键复制、查看器切换与纯本地管理；当前构建不包含上传服务器接口。
 
 ## 使用
 
@@ -36,7 +38,7 @@
 1. 进入世界后按 `P` 进入取景器：手和 HUD 隐藏，出现取景框、中心对焦框和变焦条。
 2. 支持第一/第三视角；取景中按 F5 可以切换视角，不会强制改回第一人称，退出后也保留玩家当前视角。
 3. 滚轮变焦，每格 5°，范围 5°–90°；左键拍照，`Esc` 退出取景。
-4. 照片保存到 `.minecraft/photos/harmony-camera/`，并在旁边写入同名 `.json` sidecar；元数据写入失败时会明确提示照片已保存但元数据缺失。
+4. 照片保存到 `.minecraft/photos/xiaoer-camera/`，并在旁边写入同名 `.json` sidecar；元数据写入失败时会明确提示照片已保存但元数据缺失。
 5. 取景模式不经过 Minecraft 服务器，不发送聊天、网络包或相机数据。
 
 sidecar 字段包括：拍摄时间、玩家名、服务器显示名（不记录服务器 IP）、维度、坐标、`dayTime`、天数和天气、FOV、分辨率、Oculus/Iris 当前光影包、拍摄视角。元数据由 `PhotoMetadataIO` 原子写入；`library.json` 不重复保存元数据。
@@ -67,18 +69,21 @@ sidecar 字段包括：拍摄时间、玩家名、服务器显示名（不记录
 - 展示页适合放到 WebDisplays 的世界内屏幕上；`127.0.0.1` 链接只对当前客户端有效。
 - 管理页包含本地元数据，**不应**放在公共 WebDisplays 屏幕里给人操作。
 
-### 从 v1.0 升级
+### 从旧版本升级
 
 - 旧照片没有 sidecar 时仍能正常显示和筛选，但元数据字段显示“未记录”。
-- v1.0 的站点上传字段会从新的 `library.json` 中自然消失；旧的上传历史不保留。
-- v1.0 遗留的 `.minecraft/config/harmonycamera/site-session.json` 不再被读取或使用，可由用户自行删除。
+- v3.0.0 的 modId 已改变：请移除旧版 `harmonycamera-*.jar`，只保留新的 `xiaoer-camera-*.jar`。
+- 首次使用新版本时，`.minecraft/photos/harmony-camera/` 会整体移动到 `.minecraft/photos/xiaoer-camera/`；如果两个目录同时存在，不会自动合并或覆盖，需要手动整理旧目录。
+- 按键绑定使用的翻译键已改变；旧版自定义的 `P`/`M` 键位可能不会带过来，需要在“选项 → 控制 → 按键绑定”中重新设置。
+- 旧版浏览器标签页的令牌头/会话键已改变，请从游戏内重新按 `M` 打开管理页。
+- v1.0 的站点上传字段会从新的 `library.json` 中自然消失，旧上传历史不保留；遗留的 `.minecraft/config/harmonycamera/site-session.json` 不再被读取，可自行删除。
 
 ## 收录合规自查
 
 逐条证据和待办事项见 [审计报告](docs/audits/2026-12-23-mod-compliance-audit.md)。当前结论摘要：
 
 - 代码与 jar 中不存在任何上传服务器接口；活动代码只用 `127.0.0.1` 本机服务，没有外部网络请求或遥测。
-- 当前显示名称、界面、元数据和说明文档不再带有特定服务器品牌；内部 `modId` 与作者标识仅作为兼容/署名信息保留。
+- 当前显示名称、界面、元数据、内部 `modId`、Java 包、主类、作者和说明文档均不再带有特定服务器品牌；历史归档仍保留旧版本来源记录。
 - 未发现违法、政治、色情、恐怖主义、自残、收费、恶意文件访问或破坏游戏平衡等内容。
 - 最大的收录待验证项：真实 Windows Minecraft 客户端中的端到端运行尚需完成，且需要对外提供一个可下载的可运行版本。
 
@@ -87,12 +92,14 @@ sidecar 字段包括：拍摄时间、玩家名、服务器显示名（不记录
 本机验证命令：
 
 ```bash
-JAVA_HOME=/home/x/opt/jdk17 ./gradlew --no-daemon -Dnet.minecraftforge.gradle.check.certs=false test
-JAVA_HOME=/home/x/opt/jdk17 ./gradlew --no-daemon -Dnet.minecraftforge.gradle.check.certs=false build
+./gradlew test
+./gradlew build
 ```
 
-- `test`：26 项 JUnit 测试全部通过（`PhotoLibraryTest` 12、`PhotoMetadataTest` 3、`PhotoWebServerTest` 9、`ModMetadataTest` 2），0 失败。
-- `build`：成功生成 `build/libs/harmonycamera-2.1.0.jar`（95,060 字节）；jar 内含 `web/` 页面、`mods.toml` 和 `logo.png`，不包含 `com/harmonytown/camera/remote`、`com/cinemamod` 或其他上传服务器接口，MCEF 未被重复打包。
+需要 JDK 17。以下结果来自本次发布前的本机验证环境。
+
+- `test`：28 项 JUnit 测试全部通过（`PhotoLibraryTest` 12、`PhotoMetadataTest` 3、`PhotoWebServerTest` 9、`ModMetadataTest` 2、`PhotoDirectoryMigrationTest` 2），0 失败。
+- `build`：成功生成 `build/libs/xiaoer-camera-3.0.0.jar`（95,880 字节）；jar 内含 `web/` 页面、`mods.toml` 和 `logo.png`，不包含 `com/xiaoer/camera/remote`、`com/cinemamod` 或其他上传服务器接口，MCEF 未被重复打包。
 - 浏览器验证：使用 `webDev` + 本机 Chrome + Playwright，[tools/web-ui-test.cjs](tools/web-ui-test.cjs) 通过。脚本覆盖新名称/界面品牌、元数据筛选/排序、全屏、背面元数据、`A`/`D` 与方向键、滚轮、右键复制（含剪贴板 `image/png` 读取）、仅本机展示页和“无 `/api/site/` 请求”。
 - 本机剪贴板兜底：直接调用 `POST /api/photos/{id}/copy` 返回 200，Java AWT 读取系统剪贴板得到 `960x540` 图像。
 - 未执行的验证：真实 Windows Minecraft 客户端中的取景器、第三视角/F5 取景、截图侧车落盘、MCEF 页面内的右键剪贴板路径，以及 WebDisplays 世界内屏幕。
@@ -101,17 +108,17 @@ JAVA_HOME=/home/x/opt/jdk17 ./gradlew --no-daemon -Dnet.minecraftforge.gradle.ch
 
 截图来自实际运行中的管理页与展示页。照片和 sidecar 是本地演示夹具；元数据中的服务器名等为合成测试值，没有发送到任何远端。
 
-![管理页与元数据筛选](效果截图/v2.1.0-管理页-1440.png)
+![管理页与元数据筛选](效果截图/v3.0.0-管理页-1440.png)
 
-![全屏元数据背面](效果截图/v2.1.0-全屏元数据-1440.png)
+![全屏元数据背面](效果截图/v3.0.0-全屏元数据-1440.png)
 
 更多截图：
 
-- [筛选结果](效果截图/v2.1.0-筛选-1440.png)
-- [列表视图](效果截图/v2.1.0-列表视图-1440.png)
-- [全屏照片](效果截图/v2.1.0-全屏照片-1440.png)
-- [右键复制提示](效果截图/v2.1.0-右键复制-1440.png)
-- [只读展示页](效果截图/v2.1.0-只读展示页-1920.png)
+- [筛选结果](效果截图/v3.0.0-筛选-1440.png)
+- [列表视图](效果截图/v3.0.0-列表视图-1440.png)
+- [全屏照片](效果截图/v3.0.0-全屏照片-1440.png)
+- [右键复制提示](效果截图/v3.0.0-右键复制-1440.png)
+- [只读展示页](效果截图/v3.0.0-只读展示页-1920.png)
 
 ## 已知限制
 
@@ -124,13 +131,15 @@ JAVA_HOME=/home/x/opt/jdk17 ./gradlew --no-daemon -Dnet.minecraftforge.gradle.ch
 
 ## 项目结构
 
-- `src/main/java/com/harmonytown/camera/`：模组入口、客户端事件、拍摄与元数据采集、MCEF 桥接、照片库和本机 Web 服务。
+- `src/main/java/com/xiaoer/camera/`：模组入口、客户端事件、拍摄与元数据采集、MCEF 桥接、照片库和本机 Web 服务。
 - `src/main/resources/web/`：管理页 `index.html` / `app.js`、展示页 `display.html` / `display.js`、`styles.css`。
 - `src/main/resources/logo.png`：256×256 模组图标。
 - `src/test/java/`：JUnit 5 测试和 `WebDevMain` 手动调试入口。
 - `tools/`：`webDev` 使用的演示照片、sidecar、`library.json` 和 Playwright 脚本。
 - `libs/mcef-forge-2.1.6-1.20.1.jar`：仅用于编译的 MCEF 依赖。
-- `docs/`：v2.1.0 设计、翻转动画、合规审计、v1.0 历史文档索引和排查记录。
+- `docs/`：v3.0.0 设计、翻转动画、合规审计、v1.0 历史文档索引和排查记录。
 - `效果截图/`、`历史迭代/`：当前效果截图与版本记录。
+
+第三方依赖说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 原照相机模组仅作交互行为参考；其许可为 All Rights Reserved，本项目未复制其代码、贴图或其他资源。

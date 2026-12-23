@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harmony Camera · 照片展示</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="display-body">
+<main class="display-shell">
+  <header class="display-head">
+    <h1>和谐小镇 · 照片展示</h1>
+    <span id="displayCount">载入中…</span>
+  </header>
+  <section class="display-grid" id="displayGrid" aria-label="照片展示"></section>
+  <div class="display-empty" id="displayEmpty" hidden>还没有可以展示的照片。</div>
+</main>
+
+<div class="overlay viewer-overlay" id="displayViewer" hidden>
+  <section class="viewer" role="dialog" aria-modal="true" aria-labelledby="displayViewerTitle">
+    <header class="viewer-top">
+      <div>
+        <p class="viewer-kicker">照片展示</p>
+        <h2 class="viewer-title" id="displayViewerTitle">文件名</h2>
+        <p class="viewer-state" id="displayViewerState"></p>
+      </div>
+      <div class="viewer-top-actions">
+        <button class="btn" type="button" id="displayPrev">上一张</button>
+        <button class="btn" type="button" id="displayNext">下一张</button>
+        <button class="btn" type="button" id="displayClose">返回</button>
+      </div>
+    </header>
+    <div class="viewer-stage">
+      <div class="flip-scene">
+        <div class="flip-card" id="displayFlipCard">
+          <div class="flip-face flip-front" id="displayFlipFront">
+            <img class="front-image" id="displayImage" alt="" draggable="false">
+          </div>
+          <div class="flip-face flip-back" id="displayFlipBack" aria-hidden="true" inert>
+            <div class="back-paper">
+              <div class="back-head">
+                <div>
+                  <p class="back-kicker">写在照片背面</p>
+                  <h3>寄语</h3>
+                </div>
+                <span class="back-date" id="displayCaptionDate"></span>
+              </div>
+              <div class="display-message" id="displayMessage"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer class="viewer-bottom">
+      <div class="viewer-meta" id="displayViewerMeta"></div>
+      <div class="viewer-actions">
+        <button class="btn" type="button" id="displayCaptionBtn" aria-expanded="false">翻看寄语</button>
+      </div>
+    </footer>
+  </section>
+</div>
+
+<script src="/display.js"></script>
+</body>
+</html>

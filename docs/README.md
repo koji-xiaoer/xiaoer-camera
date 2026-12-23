@@ -1,8 +1,8 @@
-# 更好的拍照截图管理 文档索引
+# 更好的拍照截图管理（xiaoer-camera）文档索引
 
 ## 当前设计
 
-- [v2.1.0 纯本地照片库设计](specs/2026-12-23-harmony-camera-v2-local.md)
+- [v3.0.0 纯本地照片库设计](specs/2026-12-23-xiaoer-camera-local.md)
 - [通用 Mod 规范与收录否决项审计](audits/2026-12-23-mod-compliance-audit.md)
 - [翻转寄语动画](design/flip-animation.md)
 

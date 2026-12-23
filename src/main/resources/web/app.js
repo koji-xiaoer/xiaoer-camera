@@ -2,9 +2,9 @@
   "use strict";
 
   const query = new URLSearchParams(location.search);
-  const TOKEN = query.get("token") || sessionStorage.getItem("hc_token") || "";
+  const TOKEN = query.get("token") || sessionStorage.getItem("xiaoer_token") || "";
   const EMBED = query.get("embed") === "1";
-  if (query.get("token")) sessionStorage.setItem("hc_token", query.get("token"));
+  if (query.get("token")) sessionStorage.setItem("xiaoer_token", query.get("token"));
 
   const FILTER_TITLES = {
     all: "全部照片",
@@ -125,7 +125,7 @@
 
   async function api(path, options = {}) {
     const headers = { ...(options.headers || {}) };
-    if (TOKEN) headers["X-HC-Token"] = TOKEN;
+    if (TOKEN) headers["X-Xiaoer-Token"] = TOKEN;
     const init = { method: options.method || "GET", headers, cache: "no-store" };
     if (options.keepalive) init.keepalive = true;
     if (options.body !== undefined) {

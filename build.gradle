@@ -9,7 +9,7 @@ version = mod_version
 group = mod_group_id
 
 base {
-    archivesName = mod_id
+    archivesName = 'xiaoer-camera'
 }
 
 // Mojang ships Java 17 to end users in 1.18+, so your mod should target Java 17.
@@ -236,7 +236,7 @@ tasks.register('webDev', JavaExec) {
     description = 'Starts the loopback photo manager without Minecraft for browser tests.'
     dependsOn 'prepareWebDevFixtures'
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'com.harmonytown.camera.web.WebDevMain'
+    mainClass = 'com.xiaoer.camera.web.WebDevMain'
     args = [project.findProperty('webPhotos') ?: webDevPhotoDir.get().asFile.absolutePath]
     standardInput = System.in
 }
