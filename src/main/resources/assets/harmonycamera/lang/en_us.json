@@ -4,6 +4,9 @@
   "key.harmonycamera.management": "Open Photo Manager",
   "hud.harmonycamera.hint": "LMB Shoot · Scroll Zoom · Esc Exit",
   "message.harmonycamera.saved": "Photo saved: %s",
+  "message.harmonycamera.save_error": "Could not save photo: %s",
   "message.harmonycamera.manager_fallback": "Opened the photo manager in your browser",
-  "message.harmonycamera.web_error": "Could not start the photo manager: %s"
+  "message.harmonycamera.web_error": "Could not start the photo manager: %s",
+  "screen.harmonycamera.manager": "Harmony Camera",
+  "screen.harmonycamera.loading": "Opening photo manager…"
 }

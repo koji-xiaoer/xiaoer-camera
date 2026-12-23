@@ -2,7 +2,7 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
 version = mod_version
@@ -115,6 +115,13 @@ repositories {
     // Put repositories for dependencies here
     // ForgeGradle automatically adds the Forge maven and Maven Central for you
 
+    // Domestic mirrors make the Forge/Maven dependency setup usable on this
+    // network. ForgeGradle will still fall back to the official repositories.
+    maven { name = 'BMCLAPI'; url = 'https://mirror.sjtu.edu.cn/bmclapi/' }
+    maven { name = 'BMCLAPI-Mojang'; url = 'https://bmclapi2.bangbang93.com/maven/' }
+    maven { name = 'Mojang'; url = 'https://libraries.minecraft.net/' }
+    maven { name = 'Aliyun'; url = 'https://maven.aliyun.com/repository/public' }
+
     // If you have mod jar dependencies in ./libs, you can declare them as a repository like so.
     // See https://docs.gradle.org/current/userguide/declaring_repositories.html#sub:flat_dir_resolver
     // flatDir {
@@ -134,7 +141,7 @@ dependencies {
     compileOnly files('libs/mcef-forge-2.1.6-1.20.1.jar')
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
 
     // Example mod dependency with JEI - using fg.deobf() ensures the dependency is remapped to your development mappings
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
@@ -214,4 +221,26 @@ tasks.withType(JavaCompile).configureEach {
 
 test {
     useJUnitPlatform()
+}
+
+def webDevPhotoDir = layout.buildDirectory.dir('web-dev/photos')
+def webDevCookieFile = layout.buildDirectory.file('web-dev/site-session.json')
+
+tasks.register('prepareWebDevFixtures', Copy) {
+    from 'tools/fixtures'
+    into webDevPhotoDir
+}
+
+tasks.register('webDev', JavaExec) {
+    group = 'verification'
+    description = 'Starts the loopback photo manager without Minecraft for browser tests.'
+    dependsOn 'prepareWebDevFixtures'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.harmonytown.camera.web.WebDevMain'
+    args = [
+            project.findProperty('webPhotos') ?: webDevPhotoDir.get().asFile.absolutePath,
+            project.findProperty('webCookie') ?: webDevCookieFile.get().asFile.absolutePath,
+            project.findProperty('webSite') ?: 'http://127.0.0.1:18080'
+    ]
+    standardInput = System.in
 }
