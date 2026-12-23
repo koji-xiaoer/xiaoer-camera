@@ -1,60 +1,66 @@
 package com.harmonytown.camera.photo;
 
-import com.harmonytown.camera.remote.RemotePhoto;
-import com.harmonytown.camera.remote.RemoteUploadRequest;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 class PhotoMetadataTest {
     private static PhotoMetadata sample() {
         PhotoMetadata metadata = new PhotoMetadata();
+        metadata.capturedAt = "2026-12-23T18:25:00+08:00";
         metadata.playerName = "Alice";
         metadata.serverName = "Secret Server";
         metadata.dimension = "minecraft:overworld";
         metadata.x = 1.5;
         metadata.y = 70.0;
         metadata.z = -3.5;
+        metadata.dayTime = 12345L;
+        metadata.day = 0L;
         metadata.weather = "clear";
+        metadata.fov = 70.0f;
+        metadata.width = 1920;
+        metadata.height = 1080;
         metadata.shaderPack = "Test Shader";
+        metadata.cameraMode = "first_person";
         return metadata;
     }
 
     @Test
-    void defaultRedactionRemovesCoordinatesAndServer() {
-        PhotoMetadata redacted = sample().redactedByDefault();
+    void copyRetainsAllCapturedFields() {
+        PhotoMetadata copy = sample().copy();
 
-        assertNull(redacted.x);
-        assertNull(redacted.y);
-        assertNull(redacted.z);
-        assertNull(redacted.serverName);
-        assertEquals("Alice", redacted.playerName);
-        assertEquals("minecraft:overworld", redacted.dimension);
-        assertEquals("Test Shader", redacted.shaderPack);
+        assertEquals(1, copy.schemaVersion);
+        assertEquals("2026-12-23T18:25:00+08:00", copy.capturedAt);
+        assertEquals("Alice", copy.playerName);
+        assertEquals("Secret Server", copy.serverName);
+        assertEquals("minecraft:overworld", copy.dimension);
+        assertEquals(1.5, copy.x);
+        assertEquals(70.0, copy.y);
+        assertEquals(-3.5, copy.z);
+        assertEquals(12345L, copy.dayTime);
+        assertEquals(0L, copy.day);
+        assertEquals("clear", copy.weather);
+        assertEquals(70.0f, copy.fov);
+        assertEquals(1920, copy.width);
+        assertEquals(1080, copy.height);
+        assertEquals("Test Shader", copy.shaderPack);
+        assertEquals("first_person", copy.cameraMode);
     }
 
     @Test
-    void redactionCanBeDisabledExplicitly() {
-        PhotoMetadata metadata = sample();
-        PhotoMetadata shared = metadata.redacted(false, false);
+    void copyIsIndependent() {
+        PhotoMetadata original = sample();
+        PhotoMetadata copy = original.copy();
 
-        assertEquals(1.5, shared.x);
-        assertEquals("Secret Server", shared.serverName);
+        copy.x = 99.0;
+        copy.playerName = "Bob";
+
+        assertEquals(1.5, original.x);
+        assertEquals("Alice", original.playerName);
     }
 
     @Test
-    void uploadRequestAppliesTheDefaultPrivacyPolicy() {
-        RemoteUploadRequest request = RemoteUploadRequest.createWithDefaults(
-                java.util.List.of(new RemotePhoto(new byte[]{1, 2, 3}, "photo.png", "image/png",
-                        "caption", sample())), "note");
-
-        PhotoMetadata metadata = request.photos().get(0).metadata();
-        assertNull(metadata.x);
-        assertNull(metadata.serverName);
-        assertEquals("photo.png", request.photos().get(0).fileName());
-        assertEquals(1, request.photos().get(0).imageData()[0]);
-        assertEquals("note", request.note());
-        assertEquals(true, request.options().redactCoordinates());
+    void schemaVersionDefaultsToOne() {
+        assertEquals(1, new PhotoMetadata().schemaVersion);
     }
 }

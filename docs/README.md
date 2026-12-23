@@ -2,7 +2,7 @@
 
 ## 当前设计
 
-- [v2.0 纯本地照片库设计](specs/2026-12-23-harmony-camera-v2-local.md)
+- [v2.0.1 纯本地照片库设计](specs/2026-12-23-harmony-camera-v2-local.md)
 - [翻转寄语动画](design/flip-animation.md)
 
 ## v1.0 历史文档

@@ -1,13 +1,13 @@
-# Harmony Camera v2.0 纯本地照片库设计
+# Harmony Camera v2.0.1 纯本地照片库设计
 
 - 日期：2026-12-23
-- 状态：实现并完成本机验证
+- 状态：实现并完成本机验证；v2.0.1 已彻底移除远端上传扩展接口
 - 目标平台：Windows Minecraft 1.20.1 / Forge 47.4.16 / 客户端模组
 - 取代：v1.0 的站点登录与审核上传设计（保留在 `docs/specs/2026-12-23-harmony-camera-design.md` 作历史记录）
 
 ## 背景
 
-v1.0 已有客户端拍照、本机管理和只读展示页，但管理端依赖站点登录、会话 Cookie 与审核上传。v2.0 把管理端改为**纯本地照片库**：不发起任何站点请求，同时把元数据、第三视角、剪贴板与浏览操作补齐，并为以后接入其他远端服务器保留接口。
+v1.0 已有客户端拍照、本机管理和只读展示页，但管理端依赖站点登录、会话 Cookie 与审核上传。v2.0 把管理端改为**纯本地照片库**：不发起任何站点请求，同时把元数据、第三视角、剪贴板与浏览操作补齐；v2.0.1 进一步移除了预留的远端上传扩展接口。
 
 ## 纯本地边界
 
@@ -15,6 +15,7 @@ v1.0 已有客户端拍照、本机管理和只读展示页，但管理端依赖
 - 移除 `/api/site/status`、`/api/site/login`、`/api/site/logout`、`/api/site/upload`。
 - 移除 `SiteClient`、`UploadService`、`SiteException` 以及站点相关测试和 mock 站点。
 - 移除 `PhotoRecord` 的上传状态字段；旧 `library.json` 中的未知字段会在下次索引写入时被忽略。
+- 不提供任何上传服务器 API、远端扩展接口或上传专用脱敏入口。
 - 管理端不再创建、读取或保存站点会话文件。v1.0 遗留在 `.minecraft/config/harmonycamera/site-session.json` 的文件不再被读取，可由用户自行删除。
 - 展示页继续使用独立令牌，只读；`/api/display/photos` 只返回 `id`、`createdAt`、`caption`，不返回坐标、服务器名、玩家名、光影包等本地元数据。
 - 本地服务仍只监听 `127.0.0.1`，管理 API 与展示 API 令牌分离，且没有 CORS 响应头。
@@ -72,19 +73,6 @@ sidecar 是元数据的唯一来源：
 - 复制成功/失败均通过页面 toast 提示；不修改照片文件、文件名或 `library.json`。
 - 全屏查看器支持滚轮（带 180 ms 节流）、`A`/`D` 和左右方向键切换照片；焦点在输入框时不触发。切换前会先冲刷未保存的寄语。
 
-## 未来远端接口
-
-当前版本不注册任何远端实现。代码保留以下扩展点：
-
-- `RemotePhotoTarget`：`id()`、`displayName()`、`upload(RemoteUploadRequest)`。
-- `RemotePhotoTargets`：静态注册表，供其他模组或以后的功能注册实现。
-- `RemotePhoto`：图片字节、文件名、内容类型、寄语和元数据；不提供本地图片路径或 sidecar 路径。
-- `RemoteUploadOptions`：`redactCoordinates` 与 `redactServerName` 两个开关，默认值均为 `true`。
-- `RemoteUploadRequest.create(...)`：在交给 provider 前强制执行坐标与服务器名脱敏；也提供 `createWithDefaults(...)`。
-- `RemoteUploadResult`：远端文件列表。
-
-约定：provider 只能拿到请求构造时提供的图片字节和脱敏元数据，接口本身不暴露 sidecar 路径。未来若增加上传界面，必须默认开启坐标与服务器名脱敏，并允许用户逐项关闭。
-
 ## 管理 API 变化
 
 | 接口 | 变化 |
@@ -96,7 +84,7 @@ sidecar 是元数据的唯一来源：
 
 ## 验证边界
 
-- 本机 JUnit、构建、Playwright 页面测试和历史记录见项目根 README 与 `历史迭代/v2.0/迭代说明.md`。
+- 本机 JUnit、构建、Playwright 页面测试和历史记录见项目根 README 与 `历史迭代/` 中对应版本的迭代说明。
 - 浏览器测试覆盖真实 DOM 操作、屏幕截图、剪贴板 `image/png` 和筛选/排序结果。
 - sidecar 的 `capturedAt` 是管理页日期和拍摄时间排序的首选来源；夹具故意让索引 `createdAt` 与拍摄时间不同，以验证优先级。
 - 仍未验证：真实 Windows Minecraft 客户端中的取景器/第三视角/F5、截图元数据采集、MCEF 内的剪贴板路径、WebDisplays 世界内屏幕。
