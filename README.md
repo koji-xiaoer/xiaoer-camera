@@ -1,33 +1,33 @@
-# Harmony Camera（和谐相机）
+# 更好的拍照截图管理
 
-面向 Minecraft Forge 1.20.1 的**客户端拍照模组**：不依赖 Minecraft 服务器。按 `P` 进入取景、左键拍照并保存本地 PNG 与 sidecar 元数据；按 `M` 打开纯本地 Web 照片管理页。当前版本不包含站点登录、上传、发帖，也不提供任何上传服务器接口。
+面向 Minecraft Forge 1.20.1 的**客户端拍照与本地截图管理模组**：不依赖 Minecraft 服务器。按 `P` 进入取景、左键拍照并保存本地 PNG 与 sidecar 元数据；按 `M` 打开纯本地 Web 照片管理页。当前版本不包含站点登录、上传、发帖，也不提供任何上传服务器接口。
 
-![当前效果：照片管理页](效果截图/v2.0-管理页-1440.png)
+![当前效果：照片管理页（新名称）](效果截图/v2.1.0-管理页-1440.png)
 
 ## 当前状态
 
-- 版本 / 日期：v2.0.1 / 2026-12-23
-- 状态：客户端拍照、元数据落盘、纯本地管理页、第三视角取景和浏览器交互已实现；Forge 构建与 24 项 JUnit 测试通过，Playwright 页面验证通过。
-- 构建产物：[build/libs/harmonycamera-2.0.1.jar](build/libs/harmonycamera-2.0.1.jar)
+- 版本 / 日期：v2.1.0 / 2026-12-23
+- 状态：显示名称已改为“更好的拍照截图管理”，客户端拍照、元数据落盘、纯本地管理页、第三视角取景和浏览器交互已实现；Forge 构建与 26 项 JUnit 测试通过，Playwright 页面验证通过。
+- 构建产物：[build/libs/harmonycamera-2.1.0.jar](build/libs/harmonycamera-2.1.0.jar)
 - 构建环境：Forge 1.20.1-47.4.16、JDK 17。MCEF 2.x 是可选依赖；未安装 MCEF 时管理页改用系统浏览器。
-- 当前设计：[v2.0.1 纯本地照片库设计](docs/specs/2026-12-23-harmony-camera-v2-local.md)；动画说明见 [翻转寄语动画](docs/design/flip-animation.md)；文档索引见 [docs/README.md](docs/README.md)。
+- 内部标识：为兼容已有照片、旧版存档和外部引用，内部 `modId` 仍为 `harmonycamera`，Java 包名和照片目录仍为 `.minecraft/photos/harmony-camera/`；显示名、界面、资源和当前文档使用新名称。
+- 当前设计：[v2.1.0 纯本地照片库设计](docs/specs/2026-12-23-harmony-camera-v2-local.md)；动画说明见 [翻转寄语动画](docs/design/flip-animation.md)；文档索引见 [docs/README.md](docs/README.md)。
+- 收录审计：[通用 Mod 规范与收录否决项审计](docs/audits/2026-12-23-mod-compliance-audit.md)。
 - 历史与旧版本：[历史迭代索引](历史迭代/README.md)
 
 ### 安装
 
-- 把 [build/libs/harmonycamera-2.0.1.jar](build/libs/harmonycamera-2.0.1.jar) 放进 `.minecraft/mods/`。
+- 把 [build/libs/harmonycamera-2.1.0.jar](build/libs/harmonycamera-2.1.0.jar) 放进 `.minecraft/mods/`。
 - 需要 Forge 1.20.1；MCEF 2.x 可选，用于游戏内管理页。WebDisplays 不是前置。
 - 首次取景保存后，照片与同名 `.json` sidecar 会出现在 `.minecraft/photos/harmony-camera/`。
 
 ## 本轮变更
 
-- 截图保存时写入 `<图片文件名>.json` sidecar：坐标、维度、游戏内时间、天气、FOV、分辨率、玩家名、服务器名、光影包与拍摄视角。
-- 管理页显示元数据，支持按维度/天气/服务器/光影包筛选，并按拍摄时间、FOV、游戏内天数排序；旧照片显示“未记录”。
-- 全屏查看器支持鼠标滚轮、`A`/`D` 和左右方向键切换照片。
-- 网格、列表和全屏查看器支持右键复制照片；优先走浏览器剪贴板，失败时使用本机服务剪贴板兜底。
-- 取景支持第三视角与 F5 切换，不再强制或恢复第一人称。
-- 移除站点登录、会话、审核上传、发帖的界面、API 和网络请求；管理页变为纯本地存储。
-- v2.0.1 彻底移除预留的远端上传扩展接口、上传专用脱敏方法和相关文档引用；当前构建不包含任何上传服务器接口。
+- 显示名称改为“更好的拍照截图管理”，同步更新管理页、只读展示页、按键分类、屏幕标题、模组元数据、资源包描述和当前文档。
+- 清除当前界面、模组说明和文档中的特定服务器品牌（如旧界面副标题）；内部 `modId`、包名和照片目录保留兼容性。
+- 新增原创 256×256 模组图标 `logo.png`，在 `mods.toml` 中配置 `logoFile` 并补充灵感来源 credits；资源处理显式使用 UTF-8。
+- 按通用 Mod 规范与 18 项收录否决项完成审计，逐条结论见 [审计报告](docs/audits/2026-12-23-mod-compliance-audit.md)。
+- 功能沿用 v2.0.1：sidecar 元数据、筛选排序、第三视角、右键复制、查看器切换与纯本地管理；当前构建不包含上传服务器接口。
 
 ## 使用
 
@@ -57,7 +57,7 @@ sidecar 字段包括：拍摄时间、玩家名、服务器显示名（不记录
 ### 按键绑定
 
 - 默认 `P` 打开/关闭取景器，`M` 打开照片管理页；F5 是原版视角切换键。
-- `P`、`M` 是标准 Minecraft 按键绑定，在“选项 → 控制 → 按键绑定 → 和谐相机”里修改。
+- `P`、`M` 是标准 Minecraft 按键绑定，在“选项 → 控制 → 按键绑定 → 更好的拍照截图管理”里修改。
 - 当前模组不提供独立的 Forge 配置界面；MCEF 不可用时才使用系统浏览器。
 
 ### 只读展示页
@@ -73,6 +73,15 @@ sidecar 字段包括：拍摄时间、玩家名、服务器显示名（不记录
 - v1.0 的站点上传字段会从新的 `library.json` 中自然消失；旧的上传历史不保留。
 - v1.0 遗留的 `.minecraft/config/harmonycamera/site-session.json` 不再被读取或使用，可由用户自行删除。
 
+## 收录合规自查
+
+逐条证据和待办事项见 [审计报告](docs/audits/2026-12-23-mod-compliance-audit.md)。当前结论摘要：
+
+- 代码与 jar 中不存在任何上传服务器接口；活动代码只用 `127.0.0.1` 本机服务，没有外部网络请求或遥测。
+- 当前显示名称、界面、元数据和说明文档不再带有特定服务器品牌；内部 `modId` 与作者标识仅作为兼容/署名信息保留。
+- 未发现违法、政治、色情、恐怖主义、自残、收费、恶意文件访问或破坏游戏平衡等内容。
+- 最大的收录待验证项：真实 Windows Minecraft 客户端中的端到端运行尚需完成，且需要对外提供一个可下载的可运行版本。
+
 ## 构建与验证
 
 本机验证命令：
@@ -82,9 +91,9 @@ JAVA_HOME=/home/x/opt/jdk17 ./gradlew --no-daemon -Dnet.minecraftforge.gradle.ch
 JAVA_HOME=/home/x/opt/jdk17 ./gradlew --no-daemon -Dnet.minecraftforge.gradle.check.certs=false build
 ```
 
-- `test`：24 项 JUnit 测试全部通过（`PhotoLibraryTest` 12、`PhotoMetadataTest` 3、`PhotoWebServerTest` 9），0 失败。
-- `build`：成功生成 `build/libs/harmonycamera-2.0.1.jar`（74,015 字节）；jar 内含 `web/` 页面和 `mods.toml`，不包含 `com/harmonytown/camera/remote` 或 `com/cinemamod`，MCEF 未被重复打包。
-- 浏览器验证：使用 `webDev` + 本机 Chrome + Playwright，[tools/web-ui-test.cjs](tools/web-ui-test.cjs) 通过。脚本覆盖元数据筛选/排序、全屏、背面元数据、`A`/`D` 与方向键、滚轮、右键复制（含剪贴板 `image/png` 读取）、仅本机展示页和“无 `/api/site/` 请求”。
+- `test`：26 项 JUnit 测试全部通过（`PhotoLibraryTest` 12、`PhotoMetadataTest` 3、`PhotoWebServerTest` 9、`ModMetadataTest` 2），0 失败。
+- `build`：成功生成 `build/libs/harmonycamera-2.1.0.jar`（95,060 字节）；jar 内含 `web/` 页面、`mods.toml` 和 `logo.png`，不包含 `com/harmonytown/camera/remote`、`com/cinemamod` 或其他上传服务器接口，MCEF 未被重复打包。
+- 浏览器验证：使用 `webDev` + 本机 Chrome + Playwright，[tools/web-ui-test.cjs](tools/web-ui-test.cjs) 通过。脚本覆盖新名称/界面品牌、元数据筛选/排序、全屏、背面元数据、`A`/`D` 与方向键、滚轮、右键复制（含剪贴板 `image/png` 读取）、仅本机展示页和“无 `/api/site/` 请求”。
 - 本机剪贴板兜底：直接调用 `POST /api/photos/{id}/copy` 返回 200，Java AWT 读取系统剪贴板得到 `960x540` 图像。
 - 未执行的验证：真实 Windows Minecraft 客户端中的取景器、第三视角/F5 取景、截图侧车落盘、MCEF 页面内的右键剪贴板路径，以及 WebDisplays 世界内屏幕。
 
@@ -92,17 +101,17 @@ JAVA_HOME=/home/x/opt/jdk17 ./gradlew --no-daemon -Dnet.minecraftforge.gradle.ch
 
 截图来自实际运行中的管理页与展示页。照片和 sidecar 是本地演示夹具；元数据中的服务器名等为合成测试值，没有发送到任何远端。
 
-![管理页与元数据筛选](效果截图/v2.0-管理页-1440.png)
+![管理页与元数据筛选](效果截图/v2.1.0-管理页-1440.png)
 
-![全屏元数据背面](效果截图/v2.0-全屏元数据-1440.png)
+![全屏元数据背面](效果截图/v2.1.0-全屏元数据-1440.png)
 
 更多截图：
 
-- [筛选结果](效果截图/v2.0-筛选-1440.png)
-- [列表视图](效果截图/v2.0-列表视图-1440.png)
-- [全屏照片](效果截图/v2.0-全屏照片-1440.png)
-- [右键复制提示](效果截图/v2.0-右键复制-1440.png)
-- [只读展示页](效果截图/v2.0-只读展示页-1920.png)
+- [筛选结果](效果截图/v2.1.0-筛选-1440.png)
+- [列表视图](效果截图/v2.1.0-列表视图-1440.png)
+- [全屏照片](效果截图/v2.1.0-全屏照片-1440.png)
+- [右键复制提示](效果截图/v2.1.0-右键复制-1440.png)
+- [只读展示页](效果截图/v2.1.0-只读展示页-1920.png)
 
 ## 已知限制
 
@@ -117,10 +126,11 @@ JAVA_HOME=/home/x/opt/jdk17 ./gradlew --no-daemon -Dnet.minecraftforge.gradle.ch
 
 - `src/main/java/com/harmonytown/camera/`：模组入口、客户端事件、拍摄与元数据采集、MCEF 桥接、照片库和本机 Web 服务。
 - `src/main/resources/web/`：管理页 `index.html` / `app.js`、展示页 `display.html` / `display.js`、`styles.css`。
+- `src/main/resources/logo.png`：256×256 模组图标。
 - `src/test/java/`：JUnit 5 测试和 `WebDevMain` 手动调试入口。
 - `tools/`：`webDev` 使用的演示照片、sidecar、`library.json` 和 Playwright 脚本。
 - `libs/mcef-forge-2.1.6-1.20.1.jar`：仅用于编译的 MCEF 依赖。
-- `docs/`：v2.0 设计、翻转动画、v1.0 历史文档索引和排查记录。
+- `docs/`：v2.1.0 设计、翻转动画、合规审计、v1.0 历史文档索引和排查记录。
 - `效果截图/`、`历史迭代/`：当前效果截图与版本记录。
 
 原照相机模组仅作交互行为参考；其许可为 All Rights Reserved，本项目未复制其代码、贴图或其他资源。

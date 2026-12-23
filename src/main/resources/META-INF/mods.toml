@@ -8,7 +8,9 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
+logoFile="logo.png"
 description='''${mod_description}'''
+credits="Inspired by Camera Mod (no original code or assets were copied)."
 
 [[dependencies.${mod_id}]]
     modId="forge"

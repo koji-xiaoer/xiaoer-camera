@@ -77,6 +77,11 @@ async function main() {
     await waitForPhotos(page);
     const cards = await page.locator(".photo-card").count();
     must(cards === 4, `Expected 4 fixture photos, got ${cards}`);
+    must((await page.title()).startsWith("更好的拍照截图管理"), "The management page title was not renamed.");
+    must((await page.locator(".brand-name").textContent()).trim() === "更好的拍照截图管理",
+      "The management page brand was not renamed.");
+    must(!(await page.locator(".brand-sub").textContent()).includes("和谐小镇"),
+      "The management page still carries specific-server branding.");
     must(await page.locator("#siteLoginBtn, #loginModal, #uploadModal, #siteStatusText").count() === 0,
       "Remote site login/upload controls are still present.");
     must(await page.locator('#selectionActions [data-action="upload"]').count() === 0,
@@ -260,6 +265,11 @@ async function main() {
     });
     await display.goto(displayUrl, { waitUntil: "networkidle" });
     await display.waitForFunction(() => document.querySelectorAll(".display-card").length > 0, null, { timeout: 15000 });
+    must((await display.title()).startsWith("更好的拍照截图管理"), "The display page title was not renamed.");
+    must((await display.locator(".display-head h1").textContent()).includes("更好的拍照截图管理"),
+      "The display header was not renamed.");
+    must(!(await display.locator(".display-head h1").textContent()).includes("和谐小镇"),
+      "The display page still carries specific-server branding.");
     must(await display.locator("#siteLoginBtn, #selectModeBtn, #primaryAction").count() === 0,
       "The display page exposed management controls.");
     const displayText = await display.locator("body").innerText();

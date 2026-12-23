@@ -26,7 +26,7 @@ public final class McefBridge {
             }
             return true;
         } catch (Throwable t) {
-            LOGGER.warn("Could not open the Harmony Camera MCEF screen", t);
+            LOGGER.warn("Could not open the Better Photo & Screenshot Manager MCEF screen", t);
             try {
                 Minecraft.getInstance().setScreen(null);
             } catch (Throwable ignored) {

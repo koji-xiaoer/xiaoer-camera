@@ -70,7 +70,7 @@ public final class ScreenshotCapture {
                 collectedMetadata = collectMetadata(minecraft, image);
             } catch (Exception e) {
                 collectionFailure = errorMessage(e);
-                LOGGER.warn("Could not collect Harmony Camera metadata", e);
+                LOGGER.warn("Could not collect Better Photo & Screenshot Manager metadata", e);
             }
             final PhotoMetadata metadata = collectedMetadata;
             final String preWriteMetadataFailure = collectionFailure;
@@ -82,7 +82,7 @@ public final class ScreenshotCapture {
                         image.writeToFile(target.toFile());
                     } catch (Exception e) {
                         imageFailure = errorMessage(e);
-                        LOGGER.warn("Could not save Harmony Camera photo", e);
+                        LOGGER.warn("Could not save Better Photo & Screenshot Manager photo", e);
                     } finally {
                         image.close();
                     }
@@ -91,7 +91,7 @@ public final class ScreenshotCapture {
                             PhotoMetadataIO.write(target, metadata);
                         } catch (Exception e) {
                             metadataFailure = errorMessage(e);
-                            LOGGER.warn("Could not save Harmony Camera metadata", e);
+                            LOGGER.warn("Could not save Better Photo & Screenshot Manager metadata", e);
                         }
                     }
                     if (imageFailure == null && metadata == null && metadataFailure == null) {
@@ -119,7 +119,7 @@ public final class ScreenshotCapture {
             });
             scheduled = true;
         } catch (Exception e) {
-            LOGGER.warn("Could not capture Harmony Camera photo", e);
+            LOGGER.warn("Could not capture Better Photo & Screenshot Manager photo", e);
             notifyMessage(minecraft, Component.translatable("message.harmonycamera.save_error",
                     errorMessage(e)));
         } finally {
